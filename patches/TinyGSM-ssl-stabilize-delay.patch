@@ -1,0 +1,12 @@
+diff --git a/src/TinyGsmClientA76xxSSL.h b/src/TinyGsmClientA76xxSSL.h
+index 9c17cc3..58b6b88 100644
+--- a/src/TinyGsmClientA76xxSSL.h
++++ b/src/TinyGsmClientA76xxSSL.h
+@@ -534,6 +534,7 @@ class TinyGsmA76xxSSL : public TinyGsmA76xx<TinyGsmA76xxSSL>,
+     // make sure the connection really opened
+     int8_t res = streamGetIntBefore('\n');
+     waitResponse();
++    if (res == 0) { delay(10); }  // Allow modem SSL stack to stabilize before sending data
+     return 0 == res;
+   }
+ 
