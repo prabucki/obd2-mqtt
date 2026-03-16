@@ -99,7 +99,7 @@ bool MQTT::connect(const char *clientId, const char *broker, const unsigned int 
         mqtt.setServer(broker, port);
     } else {
         wsClient = new MQTTWebSocketClient(*client, broker, port);
-        wsStreamClient = new MQTTWebSocketStreamClient(*wsClient, "/");
+        wsStreamClient = new MQTTWebSocketStreamClient(*wsClient, "/mqtt");
         mqtt.setClient(*wsStreamClient);
     }
 
