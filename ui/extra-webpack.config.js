@@ -25,6 +25,10 @@ module.exports = {
                 throw new Error("webpack-dev-server is not defined");
             }
 
+            devServer.app.get("/api/configuration", (_, response) => {
+                response.json({"deviceType": "T-A7670X"});
+            });
+
             devServer.app.get("/api/wifi", (_, response) => {
                 const wifi = {
                     SSID: "Test AP",
@@ -125,6 +129,7 @@ module.exports = {
         new CompressionPlugin({
             filename: "[path][base].gz",
             algorithm: "gzip",
+            compressionOptions: { level: 9 },
             test: /\.js$|\.css$|\.html$|\.txt$/,
         }),
     ]

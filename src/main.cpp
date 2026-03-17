@@ -335,6 +335,14 @@ void startHttpServer() {
         request->send(200, MIME_TYPE_JSON, payload.c_str());
     });
 
+    server.on("/api/configuration", HTTP_GET, [](AsyncWebServerRequest *request) {
+        std::string payload;
+        JsonDocument doc;
+        doc["deviceType"] = DEVICE_TYPE;
+        serializeJson(doc, payload);
+        request->send(200, MIME_TYPE_JSON, payload.c_str());
+    });
+
     server.on("/api/wifi", HTTP_GET, [](AsyncWebServerRequest *request) {
         std::string payload;
         JsonDocument wifiInfo;

@@ -35,7 +35,7 @@ export class ApiService {
     $http = inject(HttpClient);
 
     configuration() {
-        return this.$http.get<Configuration>("configuration.json");
+        return this.$http.get<Configuration>("/api/configuration");
     }
 
     reboot() {

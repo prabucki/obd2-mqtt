@@ -27,9 +27,6 @@ def writeUIConfiguration(env):
     confJson = "./data/public/configuration.json"
     if os.path.exists(confJson):
         os.remove(confJson)
-    f = open(confJson, "w+")
-    f.write("{\"deviceType\": \"" + env["PIOENV"] + "\"}")
-    f.close()
 
 
 def isTool(name):
@@ -76,10 +73,23 @@ def removeUIFiles(public_path):
             os.remove(os.path.join(root, file))
 
 
+def gzipFile(file_path):
+    """Gzip a file in place."""
+    import gzip
+    gz_path = file_path + ".gz"
+    if not os.path.exists(gz_path):
+        with open(file_path, 'rb') as f_in:
+            with gzip.open(gz_path, 'wb') as f_out:
+                f_out.writelines(f_in)
+        os.remove(file_path)
+        print("Gzipped: " + os.path.basename(file_path))
+
+
 def fsBuild(source, target, env):
     buildUI()
     removeUIFiles("./data/public/")
     writeUIConfiguration(env)
+    gzipFile("./data/public/index.html")
 
 
 env.AddPreAction("$BUILD_DIR/littlefs.bin", fsBuild);
