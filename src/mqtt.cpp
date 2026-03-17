@@ -184,12 +184,8 @@ bool MQTT::publish(const std::string &topic, const std::string &payload, bool re
                     length = payload.length() - pos;
                 }
 
-                std::string tmp = payload.substr(pos, length);
-
-                unsigned char buffer[tmp.length()];
-                std::copy(tmp.begin(), tmp.end(), buffer);
-
-                size_t written = mqtt.write(buffer, length);
+                size_t written = mqtt.write(
+                    reinterpret_cast<const uint8_t *>(payload.data() + pos), length);
                 if (written != length) {
                     return false;
                 }

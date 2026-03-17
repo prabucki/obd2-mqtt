@@ -234,6 +234,10 @@ void startHttpServer() {
         nullptr,
         [](AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index, size_t total) {
             if (request->contentType() == MIME_TYPE_JSON) {
+                if (total > 16384) {
+                    request->send(413);
+                    return;
+                }
                 if (!index) {
                     request->_tempObject = malloc(total);
                 }
@@ -243,10 +247,8 @@ void startHttpServer() {
 
                     if (index + len == total) {
                         auto json = std::string(static_cast<const char *>(request->_tempObject), total);
-                        if (Settings.parseJson(json)) {
-                            if (Settings.writeSettings(LittleFS)) {
-                                request->send(200);
-                            }
+                        if (Settings.parseJson(json) && Settings.writeSettings(LittleFS)) {
+                            request->send(200);
                         } else {
                             request->send(500);
                         }
@@ -270,6 +272,10 @@ void startHttpServer() {
         nullptr,
         [](AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index, size_t total) {
             if (request->contentType() == MIME_TYPE_JSON) {
+                if (total > 65536) {
+                    request->send(413);
+                    return;
+                }
                 if (!index) {
                     request->_tempObject = malloc(total);
                 }
@@ -279,10 +285,8 @@ void startHttpServer() {
 
                     if (index + len == total) {
                         auto json = std::string(static_cast<const char *>(request->_tempObject), total);
-                        if (OBD.parseJSON(json)) {
-                            if (OBD.writeStates(LittleFS)) {
-                                request->send(200);
-                            }
+                        if (OBD.parseJSON(json) && OBD.writeStates(LittleFS)) {
+                            request->send(200);
                         } else {
                             request->send(500);
                         }
@@ -604,34 +608,34 @@ bool sendDiagnosticData() {
 
     consoleSendHeader("diagnostic");
 
-    sprintf(tmp_char, "%d", static_cast<int>(temperatureRead()));
+    snprintf(tmp_char, sizeof(tmp_char), "%d", static_cast<int>(temperatureRead()));
     allSendsSuccessed |= mqtt.sendTopicUpdate(HA_T_CPUTEMP, std::string(tmp_char));
 
-    sprintf(tmp_char, "%lu", static_cast<long>(getESPHeapSize()));
+    snprintf(tmp_char, sizeof(tmp_char), "%lu", static_cast<long>(getESPHeapSize()));
     allSendsSuccessed |= mqtt.sendTopicUpdate(HA_T_FREEMEM, std::string(tmp_char));
 
-    sprintf(tmp_char, "%lu", (millis() - startTime) / 1000);
+    snprintf(tmp_char, sizeof(tmp_char), "%lu", (millis() - startTime) / 1000);
     allSendsSuccessed |= mqtt.sendTopicUpdate(HA_T_UPTIME, std::string(tmp_char));
 
-    sprintf(tmp_char, "%d", mqtt.reconnectAttemps());
+    snprintf(tmp_char, sizeof(tmp_char), "%d", mqtt.reconnectAttemps());
     allSendsSuccessed |= mqtt.sendTopicUpdate(HA_T_RECONNECTS, std::string(tmp_char));
 
     if (!gsm.getIpAddress().empty()) {
-        sprintf(tmp_char, "%s", gsm.getIpAddress().c_str());
+        snprintf(tmp_char, sizeof(tmp_char), "%s", gsm.getIpAddress().c_str());
         allSendsSuccessed |= mqtt.sendTopicUpdate(HA_T_IP_ADDR, std::string(tmp_char));
     }
 
     if (GSM::isUseGPRS() && signalQuality != SQ_NOT_KNOWN) {
-        sprintf(tmp_char, "%d", GSM::convertSQToRSSI(signalQuality));
+        snprintf(tmp_char, sizeof(tmp_char), "%d", GSM::convertSQToRSSI(signalQuality));
         allSendsSuccessed |= mqtt.sendTopicUpdate(HA_T_SQ, std::string(tmp_char));
     }
 
 #if DEVICE_HAS_BATTERY
 #if DEVICE_BATTERY_VOLTAGE
-    sprintf(tmp_char, "%d", GSM::getBatteryVoltage());
+    snprintf(tmp_char, sizeof(tmp_char), "%d", GSM::getBatteryVoltage());
     allSendsSuccessed |= mqtt.sendTopicUpdate(HA_T_BAT_VOL, std::string(tmp_char));
 #elif DEVICE_BATTERY_LEVEL
-    sprintf(tmp_char, "%d", static_cast<int>(GSM::getBatteryLevel()));
+    snprintf(tmp_char, sizeof(tmp_char), "%d", static_cast<int>(GSM::getBatteryLevel()));
     allSendsSuccessed |= mqtt.sendTopicUpdate(HA_T_BAT_LVL, std::string(tmp_char));
 #endif
 #endif
@@ -902,12 +906,14 @@ void mqttSendData() {
                     float gps_longitude = 0;
                     float gps_accuracy = 0;
 
-                    if (!(allReadSuccessed |= gsm.readGPSLocation(gps_latitude, gps_longitude, gps_accuracy))) {
-                        gsm.checkGPS();
-                    } else {
+                    bool gpsRead = gsm.readGPSLocation(gps_latitude, gps_longitude, gps_accuracy);
+                    allReadSuccessed |= gpsRead;
+                    if (gpsRead) {
                         gpsLatitude = gps_latitude;
                         gpsLongitude = gps_longitude;
                         gpsAccuracy = gps_accuracy;
+                    } else {
+                        gsm.checkGPS();
                     }
                 }
 

@@ -211,7 +211,8 @@ GSM::GSM(Stream &stream) : stream(stream), modem(TinyGsm(stream)) {
 Client *GSM::getClient(const bool useSecure) {
     if (useSecure) {
         if (client != nullptr) {
-            free(client);
+            delete client;
+            client = nullptr;
         }
         if (secureClient == nullptr) {
 #if defined(SIM800L_IP5306_VERSION_20190610) or defined(SIM800L_AXP192_VERSION_20200327) or defined(SIM800C_AXP192_VERSION_20200609) or defined(SIM800L_IP5306_VERSION_20200811)
@@ -224,7 +225,8 @@ Client *GSM::getClient(const bool useSecure) {
     }
 
     if (secureClient != nullptr) {
-        free(secureClient);
+        delete secureClient;
+        secureClient = nullptr;
     }
     if (client == nullptr) {
         client = new TinyGsmClient(modem);
