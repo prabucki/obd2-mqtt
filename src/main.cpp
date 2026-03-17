@@ -497,6 +497,7 @@ bool sendDiscoveryData() {
                                                           ? TT_B_SENSOR
                                                           : TT_SENSOR,
                                                       "", allowOffline);
+            delay(1); // yield to prevent watchdog timeout
         }
     } else {
         allSendsSuccessed = true;
@@ -577,6 +578,7 @@ bool sendStaticDiagnosticDiscoveryData() {
                                                       state->valueType() == OBD_STATE_TYPE_BOOL
                                                           ? TT_B_SENSOR
                                                           : TT_SENSOR);
+            delay(1); // yield to prevent watchdog timeout
         }
     } else {
         allSendsSuccessed = true;
@@ -614,6 +616,7 @@ bool sendStates(std::vector<OBDState *> &states, bool allSendsSuccessed) {
             }
 
             allSendsSuccessed |= mqtt.sendTopicUpdate(state->getName(), std::string(tmp_char));
+            delay(1); // yield to prevent watchdog timeout
         }
     } else {
         allSendsSuccessed = true;
