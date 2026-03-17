@@ -121,11 +121,17 @@ void GeneralSettings::setSleepDuration(const int time) {
 void WiFiSettings::readJson(JsonDocument &doc) {
     strlcpy(wifi.ssid, doc["wifi"]["ssid"] | "", sizeof(wifi.ssid));
     strlcpy(wifi.password, doc["wifi"]["password"] | "", sizeof(wifi.password));
+    strlcpy(wifi.staSSID, doc["wifi"]["staSSID"] | "", sizeof(wifi.staSSID));
+    strlcpy(wifi.staPassword, doc["wifi"]["staPassword"] | "", sizeof(wifi.staPassword));
+    wifi.staEnabled = doc["wifi"]["staEnabled"] | false;
 }
 
 void WiFiSettings::writeJson(JsonDocument &doc) {
     doc["wifi"]["ssid"] = wifi.ssid;
     doc["wifi"]["password"] = wifi.password;
+    doc["wifi"]["staSSID"] = wifi.staSSID;
+    doc["wifi"]["staPassword"] = wifi.staPassword;
+    doc["wifi"]["staEnabled"] = wifi.staEnabled;
 }
 
 String WiFiSettings::getAPSSID(const String &alternate) const {
@@ -145,6 +151,18 @@ String WiFiSettings::getAPPassword() const {
 
 void WiFiSettings::setAPPassword(const char *password) {
     strlcpy(wifi.password, password, sizeof(wifi.password));
+}
+
+bool WiFiSettings::isSTAEnabled() const {
+    return wifi.staEnabled && strlen(wifi.staSSID) > 0;
+}
+
+String WiFiSettings::getSTASSID() const {
+    return wifi.staSSID;
+}
+
+String WiFiSettings::getSTAPassword() const {
+    return wifi.staPassword;
 }
 
 void MobileSettings::readJson(JsonDocument &doc) {

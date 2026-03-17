@@ -23,6 +23,9 @@ export interface GeneralSettings {
 export interface WiFiSettings {
     ssid?: string;
     password?: string;
+    staEnabled?: boolean;
+    staSSID?: string;
+    staPassword?: string;
 }
 
 export enum NetworkMode {

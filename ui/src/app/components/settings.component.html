@@ -84,6 +84,39 @@
                 </div>
             </div>
         </fieldset>
+        <fieldset [formGroup]="wifi">
+            <legend>WiFi Station (Client)</legend>
+            <div class="row mb-2">
+                <label for="staEnabled" class="col-sm-2 control-label">Enabled</label>
+                <div class="col-sm-10">
+                    <div class="form-check form-switch mt-1">
+                        <input formControlName="staEnabled" type="checkbox" id="staEnabled"
+                               class="form-check-input">
+                    </div>
+                </div>
+            </div>
+            <div class="row mb-2">
+                <label for="staSSID" class="col-sm-2 control-label">SSID</label>
+                <div class="col-sm-10">
+                    <input formControlName="staSSID" type="text" id="staSSID" autocapitalize="off" autocorrect="off"
+                           placeholder="Network SSID"
+                           class="form-control"
+                           [class]="{'is-invalid': wifi.controls.staSSID.errors}"
+                    >
+                </div>
+            </div>
+            <div class="row mb-2">
+                <label for="staPassword" class="col-sm-2 control-label">Password</label>
+                <div class="col-sm-10">
+                    <input formControlName="staPassword" type="password" id="staPassword" autocapitalize="off"
+                           autocorrect="off"
+                           placeholder="Network Password"
+                           class="form-control"
+                           [class]="{'is-invalid': wifi.controls.staPassword.errors}"
+                    >
+                </div>
+            </div>
+        </fieldset>
         <fieldset [formGroup]="mobile">
             <legend>Mobile</legend>
             @if (isNetworkModeAllowed()) {

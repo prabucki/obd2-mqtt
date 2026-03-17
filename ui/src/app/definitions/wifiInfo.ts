@@ -20,4 +20,8 @@ export interface WifiInfo {
     SSID?: string;
     ip?: string;
     mac?: string;
+    staSSID?: string;
+    staIP?: string;
+    staConnected?: boolean;
+    staRSSI?: number;
 }

@@ -69,6 +69,9 @@ class WiFiSettings {
     struct {
         char ssid[65];
         char password[33];
+        char staSSID[65];
+        char staPassword[65];
+        bool staEnabled;
     } wifi{};
 
     void readJson(JsonDocument &doc);
@@ -85,6 +88,12 @@ public:
     String getAPPassword() const;
 
     void setAPPassword(const char *password);
+
+    bool isSTAEnabled() const;
+
+    String getSTASSID() const;
+
+    String getSTAPassword() const;
 };
 
 class MobileSettings {

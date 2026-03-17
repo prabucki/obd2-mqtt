@@ -194,12 +194,26 @@ void WiFiAPStationDisconnected(WiFiEvent_t event, WiFiEventInfo_t info) {
     }
 }
 
+void WiFiSTAConnected(WiFiEvent_t event, WiFiEventInfo_t info) {
+    DEBUG_PORT.printf("STA connected to %s\n", WiFi.SSID().c_str());
+}
+
+void WiFiSTAGotIP(WiFiEvent_t event, WiFiEventInfo_t info) {
+    DEBUG_PORT.printf("STA - IP address: %s\n", WiFi.localIP().toString().c_str());
+}
+
+void WiFiSTADisconnected(WiFiEvent_t event, WiFiEventInfo_t info) {
+    DEBUG_PORT.println("STA disconnected, reconnecting...");
+    WiFi.reconnect();
+}
+
 void startWiFiAP() {
     DEBUG_PORT.print("Start AP...");
 
     WiFi.disconnect(true);
 
-    WiFi.mode(WIFI_AP);
+    bool staEnabled = Settings.WiFi.isSTAEnabled();
+    WiFi.mode(staEnabled ? WIFI_AP_STA : WIFI_AP);
 
     WiFi.onEvent(WiFiAPStart, WiFiEvent_t::ARDUINO_EVENT_WIFI_AP_START);
     WiFi.onEvent(WiFiAPStop, WiFiEvent_t::ARDUINO_EVENT_WIFI_AP_STOP);
@@ -215,6 +229,18 @@ void startWiFiAP() {
         ssid.c_str(),
         Settings.WiFi.getAPPassword()
     );
+
+    if (staEnabled) {
+        WiFi.onEvent(WiFiSTAConnected, WiFiEvent_t::ARDUINO_EVENT_WIFI_STA_CONNECTED);
+        WiFi.onEvent(WiFiSTAGotIP, WiFiEvent_t::ARDUINO_EVENT_WIFI_STA_GOT_IP);
+        WiFi.onEvent(WiFiSTADisconnected, WiFiEvent_t::ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+
+        DEBUG_PORT.printf("Connecting to WiFi '%s'...", Settings.WiFi.getSTASSID().c_str());
+        WiFi.begin(
+            Settings.WiFi.getSTASSID().c_str(),
+            Settings.WiFi.getSTAPassword().c_str()
+        );
+    }
 }
 
 void startHttpServer() {
@@ -317,6 +343,13 @@ void startHttpServer() {
         wifiInfo["SSID"] = WiFi.softAPSSID();
         wifiInfo["ip"] = WiFi.softAPIP().toString();
         wifiInfo["mac"] = WiFi.macAddress();
+
+        if (Settings.WiFi.isSTAEnabled()) {
+            wifiInfo["staSSID"] = WiFi.SSID();
+            wifiInfo["staIP"] = WiFi.localIP().toString();
+            wifiInfo["staConnected"] = WiFi.isConnected();
+            wifiInfo["staRSSI"] = WiFi.RSSI();
+        }
 
         serializeJson(wifiInfo, payload);
 

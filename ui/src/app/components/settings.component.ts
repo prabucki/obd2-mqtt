@@ -122,7 +122,10 @@ export class SettingsComponent implements OnInit {
         });
         this.wifi = new FormGroup({
             ssid: new FormControl("", Validators.maxLength(64)),
-            password: new FormControl("", [Validators.minLength(8), Validators.maxLength(32)])
+            password: new FormControl("", [Validators.minLength(8), Validators.maxLength(32)]),
+            staEnabled: new FormControl<boolean>(false),
+            staSSID: new FormControl("", Validators.maxLength(64)),
+            staPassword: new FormControl("", Validators.maxLength(64))
         });
         this.mobile = new FormGroup({
             networkMode: new FormControl<number>(2, Validators.required),
