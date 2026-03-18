@@ -191,6 +191,7 @@ class MQTTSettings {
         char username[33];
         char password[33];
         bool allowOffline;
+        bool mqttQueryEnabled;
         unsigned int dataInterval;
         unsigned int diagnosticInterval;
         unsigned int discoveryInterval;
@@ -245,6 +246,10 @@ public:
     bool getAllowOffline() const;
 
     void setAllowOffline(bool allowOffline);
+
+    bool getMqttQueryEnabled() const;
+
+    void setMqttQueryEnabled(bool enabled);
 
     unsigned int getDataInterval() const;
 

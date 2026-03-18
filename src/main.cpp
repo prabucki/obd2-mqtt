@@ -55,6 +55,8 @@
 #define HA_T_GPS_LOC            "gpsLocation"
 #define HAT_T_DTC               "dtc"
 #define HAT_T_CLEAR_DTC         "clearDTC"
+#define HA_T_OBD_QUERY_CMD      "obdQuery/cmd"
+#define HA_T_OBD_QUERY_RESULT   "obdQuery/result"
 
 #include <numeric>
 
@@ -115,6 +117,8 @@ std::atomic<float> gpsLongitude{0};
 std::atomic<float> gpsAccuracy{0};
 
 std::atomic_bool clearDTC{false};
+std::atomic_bool mqttQueryResultReady{false};
+std::string mqttQueryResultPayload;
 
 TaskHandle_t outputTaskHdl;
 TaskHandle_t stateTaskHdl;
@@ -269,6 +273,10 @@ void startHttpServer() {
                 }
                 if (!index) {
                     request->_tempObject = malloc(total);
+                    if (request->_tempObject == nullptr) {
+                        request->send(503);
+                        return;
+                    }
                 }
 
                 if (request->_tempObject != nullptr) {
@@ -307,6 +315,10 @@ void startHttpServer() {
                 }
                 if (!index) {
                     request->_tempObject = malloc(total);
+                    if (request->_tempObject == nullptr) {
+                        request->send(503);
+                        return;
+                    }
                 }
 
                 if (request->_tempObject != nullptr) {
@@ -619,6 +631,34 @@ bool sendDiagnosticDiscoveryData() {
                                               "%", "battery", "", EC_DIAGNOSTIC);
 #endif
 #endif
+
+    if (Settings.MQTT.getMqttQueryEnabled()) {
+        allSendsSuccessed |= mqtt.sendTopicConfig(HA_T_OBD_QUERY_RESULT, "OBD Query Result", "magnify",
+                                                  "", "", "", EC_DIAGNOSTIC, TT_SENSOR, "", true);
+    }
+    mqtt.subscribe(HA_T_OBD_QUERY_CMD, [](const char *msg) {
+        if (!Settings.MQTT.getMqttQueryEnabled()) return;
+        if (!obdConnected || msg == nullptr) return;
+        OBDQuery query = {};
+        JsonDocument doc;
+        if (deserializeJson(doc, msg) != DeserializationError::Ok) return;
+
+        if (!doc["command"].isNull()) {
+            query.mode = OBDQuery::RAW_COMMAND;
+            strncpy(query.command, doc["command"].as<const char *>(), sizeof(query.command) - 1);
+        } else if (!doc["service"].isNull() && !doc["pid"].isNull()) {
+            query.mode = OBDQuery::PID_QUERY;
+            query.service = doc["service"].as<uint8_t>();
+            query.pid = doc["pid"].as<uint16_t>();
+            query.header = doc["header"] | 0;
+            query.numResponses = doc["responses"] | 1;
+            query.numExpectedBytes = doc["bytes"] | 2;
+        } else {
+            return;
+        }
+
+        OBD.submitQuery(query);
+    });
 
     consoleSendFooter(allSendsSuccessed, millis() - start);
 
@@ -948,6 +988,19 @@ void mqttSendData() {
             }
 
             OBD.loop();
+
+            if (OBD.isQueryDone()) {
+                OBDQueryResult result = OBD.getQueryResult();
+                JsonDocument doc;
+                doc["success"] = result.success;
+                doc["status"] = result.status;
+                doc["payload"] = result.payload;
+                if (result.value != 0) {
+                    doc["value"] = result.value;
+                }
+                serializeJson(doc, mqttQueryResultPayload);
+                mqttQueryResultReady = true;
+            }
         }
         delay(10);
     }
@@ -999,6 +1052,11 @@ void mqttSendData() {
             }
 
             mqtt.loop();
+
+            if (mqttQueryResultReady && mqtt.connected() && Settings.MQTT.getMqttQueryEnabled()) {
+                mqttQueryResultReady = false;
+                mqtt.sendTopicUpdate(HA_T_OBD_QUERY_RESULT, mqttQueryResultPayload, false);
+            }
 
             if ((GSM::hasGSMLocation() || GSM::hasGPSLocation()) && millis() > checkInterval) {
                 unsigned long start = millis();

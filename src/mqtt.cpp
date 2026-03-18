@@ -45,15 +45,15 @@ void MQTTSubscription::fireCallback(const char *msg) const {
 }
 
 void MQTT::callback(const char *topic, const byte *payload, const unsigned int length) {
-    char msg[length + 1];
-    for (int i = 0; i < length; i++) {
+    std::vector<char> msg(length + 1);
+    for (unsigned int i = 0; i < length; i++) {
         msg[i] = static_cast<char>(payload[i]);
     }
     msg[length] = '\0';
 
     for (auto &sub: subscriptions) {
         if (sub->getTopic() == topic) {
-            sub->fireCallback(msg);
+            sub->fireCallback(msg.data());
         }
     }
 }

@@ -88,6 +88,7 @@ export interface MQTTSettings {
     username?: string;
     password?: string;
     allowOffline?: boolean;
+    mqttQueryEnabled?: boolean;
     dataInterval?: number;
     diagnosticInterval?: number;
     discoveryInterval?: number;

@@ -310,6 +310,7 @@ void MQTTSettings::readJson(JsonDocument &doc) {
     strlcpy(mqtt.username, doc["mqtt"]["username"] | "", sizeof(mqtt.username));
     strlcpy(mqtt.password, doc["mqtt"]["password"] | "", sizeof(mqtt.password));
     mqtt.allowOffline = doc["mqtt"]["allowOffline"] | false;
+    mqtt.mqttQueryEnabled = doc["mqtt"]["mqttQueryEnabled"] | false;
     mqtt.dataInterval = doc["mqtt"]["dataInterval"] | 1;
     mqtt.diagnosticInterval = doc["mqtt"]["diagnosticInterval"] | 30;
     mqtt.discoveryInterval = doc["mqtt"]["discoveryInterval"] | 300;
@@ -326,6 +327,7 @@ void MQTTSettings::writeJson(JsonDocument &doc) {
     doc["mqtt"]["username"] = mqtt.username;
     doc["mqtt"]["password"] = mqtt.password;
     doc["mqtt"]["allowOffline"] = mqtt.allowOffline;
+    doc["mqtt"]["mqttQueryEnabled"] = mqtt.mqttQueryEnabled;
     doc["mqtt"]["dataInterval"] = mqtt.dataInterval;
     doc["mqtt"]["diagnosticInterval"] = mqtt.diagnosticInterval;
     doc["mqtt"]["discoveryInterval"] = mqtt.discoveryInterval;
@@ -402,6 +404,14 @@ bool MQTTSettings::getAllowOffline() const {
 
 void MQTTSettings::setAllowOffline(const bool allowOffline) {
     mqtt.allowOffline = allowOffline;
+}
+
+bool MQTTSettings::getMqttQueryEnabled() const {
+    return mqtt.mqttQueryEnabled;
+}
+
+void MQTTSettings::setMqttQueryEnabled(const bool enabled) {
+    mqtt.mqttQueryEnabled = enabled;
 }
 
 unsigned int MQTTSettings::getDataInterval() const {
