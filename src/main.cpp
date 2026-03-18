@@ -35,6 +35,7 @@
 
 #define MIN_VOLTAGE_LEVEL       3300
 #define LOW_VOLTAGE_LEVEL       3600            // Sleep shutdown voltage
+#define BATTERY_HISTORY_CAP     10
 
 #include <LittleFS.h>
 
@@ -853,16 +854,18 @@ void mqttSendData() {
             if (GSM::isBatteryUsed()) {
                 const unsigned int batVoltage = GSM::getBatteryVoltage();
                 if (batVoltage > MIN_VOLTAGE_LEVEL) {
-                    const int sum = std::accumulate(batteryVoltages.begin(), batteryVoltages.end(), 0);
-                    const double avgBat = static_cast<double>(sum) / batteryVoltages.size();
                     if (millis() > batteryTime + 5000) {
-                        if (batteryVoltages.size() > 10) {
+                        if (batteryVoltages.size() >= BATTERY_HISTORY_CAP) {
                             batteryVoltages.erase(batteryVoltages.begin());
                         }
                         batteryVoltages.push_back(batVoltage);
                         batteryTime = millis();
                     }
-                    const bool drain = batteryVoltages.size() > 10 && batVoltage < (avgBat - 10);
+                    const int sum = std::accumulate(batteryVoltages.begin(), batteryVoltages.end(), 0);
+                    const double avgBat = batteryVoltages.empty()
+                                              ? batVoltage
+                                              : static_cast<double>(sum) / batteryVoltages.size();
+                    const bool drain = batteryVoltages.size() >= BATTERY_HISTORY_CAP && batVoltage < (avgBat - 10);
 
                     const double avgLU = OBD.avgLastUpdate([](const OBDState *state) {
                         return state->isEnabled() &&

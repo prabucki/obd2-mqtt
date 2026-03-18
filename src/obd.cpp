@@ -413,9 +413,7 @@ void OBDClass::BTEvent(esp_spp_cb_event_t event, esp_spp_cb_param_t *param) {
         Serial.println("Bluetooth disconnected.");
 
         if (OBD.initDone && !OBD.stopConnect) {
-            // FIXME get reconnect working - failed with "getChannels() failed timeout"
-            // OBD.connect(true);
-            ESP.restart();
+            OBD.scheduleReconnect();
         }
     }
 }
@@ -449,9 +447,7 @@ void OBDClass::onBLEDisconnect() {
     Serial.println("Bluetooth LE disconnected.");
 
     if (OBD.initDone && !OBD.stopConnect) {
-        // FIXME get reconnect working
-        // OBD.connect(true);
-        ESP.restart();
+        OBD.scheduleReconnect();
     }
 }
 
@@ -478,6 +474,32 @@ BLEScanResultsSet *OBDClass::discoverBLEDevices() {
 }
 #endif
 
+void OBDClass::resetTransport() {
+    connectedBTAddress.clear();
+    elm327.connected = false;
+#ifdef USE_BLE
+    serialBLE.disconnect();
+    delay(250);
+    serialBLE.end();
+#else
+    serialBt.disconnect();
+    delay(250);
+    serialBt.end();
+#endif
+    delay(250);
+}
+
+void OBDClass::scheduleReconnect() {
+    reconnectPending = true;
+    reconnectAt = millis() + 2000;
+    connectedBTAddress.clear();
+    elm327.connected = false;
+
+    if (connectErrorCallback) {
+        connectErrorCallback();
+    }
+}
+
 void OBDClass::begin(const String &devName, const String &devMac, const char protocol,
                      const bool checkPidSupport, const bool debug, const bool specifyNumResponses) {
     this->devName = devName;
@@ -487,6 +509,8 @@ void OBDClass::begin(const String &devName, const String &devMac, const char pro
     this->debug = debug;
     this->specifyNumResponses = specifyNumResponses;
     stopConnect = false;
+    reconnectPending = false;
+    reconnectAt = 0;
 #ifdef USE_BLE
     serialBLE.onDisconnect(onBLEDisconnect);
 #else
@@ -496,6 +520,8 @@ void OBDClass::begin(const String &devName, const String &devMac, const char pro
 
 void OBDClass::end() {
     stopConnect = true;
+    reconnectPending = false;
+    reconnectAt = 0;
 #ifdef USE_BLE
     serialBLE.disconnect();
     serialBLE.end();
@@ -511,6 +537,13 @@ void OBDClass::connect(bool reconnect) {
 connect:
     if (stopConnect || reconnect && !initDone) {
         return;
+    }
+
+    reconnectPending = false;
+    reconnectAt = 0;
+
+    if (reconnect) {
+        resetTransport();
     }
 
 #ifdef USE_BLE
@@ -696,6 +729,15 @@ connect:
 }
 
 void OBDClass::loop() {
+    if (!stopConnect && reconnectPending) {
+        if (static_cast<long>(millis() - reconnectAt) >= 0) {
+            Serial.println("Restarting OBD connect.");
+            connect(true);
+        }
+        delay(100);
+        return;
+    }
+
 #ifdef USE_BLE
     if (!stopConnect && serialBLE && !serialBLE.isClosed()) {
 #else
