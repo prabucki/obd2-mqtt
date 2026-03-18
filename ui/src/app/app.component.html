@@ -27,6 +27,9 @@
             <li routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}">
                 <a routerLink="states">OBD</a>
             </li>
+            <li routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}">
+                <a routerLink="query">Query</a>
+            </li>
             @if ((otaEnabled$ | async)) {
                 <li routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}">
                     <a routerLink="ota">OTA</a>

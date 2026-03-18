@@ -18,5 +18,6 @@
 export * from "./deviceInfo.component";
 export * from "./obdStates.component";
 export * from "./ota.component";
+export * from "./pidQuery.component";
 export * from "./settings.component";
 export * from "./toasts.component";

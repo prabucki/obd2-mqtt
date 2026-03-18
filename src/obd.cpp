@@ -775,6 +775,11 @@ void OBDClass::loop() {
 #else
     if (!stopConnect && serialBt && !serialBt.isClosed()) {
 #endif
+        if (queryPending) {
+            executeQuery();
+            return;
+        }
+
 #ifdef DEBUG_OBDSTATE
         OBDState *state = nextState();
         if (state != nullptr && state->getType() == obd::READ && state->getLastUpdate() != -1 && state->isSupported()) {
@@ -831,6 +836,68 @@ std::string OBDClass::getConnectedBTAddress() const {
 
 uint16_t OBDClass::getPayloadLength() const {
     return elm327.PAYLOAD_LEN;
+}
+
+void OBDClass::executeQuery() {
+    OBDQueryResult result = {};
+
+    if (pendingQuery.mode == OBDQuery::RAW_COMMAND) {
+        int8_t status = elm327.sendCommand_Blocking(pendingQuery.command);
+        result.status = status;
+        result.success = (status == ELM_SUCCESS);
+        if (elm327.payload != nullptr) {
+            strncpy(result.payload, elm327.payload, QUERY_MAX_PAYLOAD - 1);
+            result.payload[QUERY_MAX_PAYLOAD - 1] = '\0';
+        }
+    } else {
+        if (pendingQuery.header > 0) {
+            char command[20] = {'\0'};
+            char h[10] = {'\0'};
+            snprintf(h, sizeof(h), "%X", pendingQuery.header);
+            snprintf(command, sizeof(command), "AT SH %s", h);
+            elm327.sendCommand_Blocking(command);
+        }
+
+        double value = elm327.processPID(
+            pendingQuery.service, pendingQuery.pid,
+            pendingQuery.numResponses, pendingQuery.numExpectedBytes,
+            1, 0
+        );
+        result.status = elm327.nb_rx_state;
+        result.success = (elm327.nb_rx_state == ELM_SUCCESS);
+        result.value = value;
+        if (elm327.payload != nullptr) {
+            strncpy(result.payload, elm327.payload, QUERY_MAX_PAYLOAD - 1);
+            result.payload[QUERY_MAX_PAYLOAD - 1] = '\0';
+        }
+
+        if (pendingQuery.header > 0) {
+            elm327.sendCommand_Blocking("AT D");
+        }
+    }
+
+    queryResult = result;
+    queryPending = false;
+    queryDone = true;
+}
+
+bool OBDClass::submitQuery(const OBDQuery &query) {
+    if (queryPending || !elm327.connected) {
+        return false;
+    }
+    queryDone = false;
+    pendingQuery = query;
+    queryPending = true;
+    return true;
+}
+
+bool OBDClass::isQueryDone() const {
+    return queryDone;
+}
+
+OBDQueryResult OBDClass::getQueryResult() {
+    queryDone = false;
+    return queryResult;
 }
 
 OBDClass OBD;

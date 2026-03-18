@@ -415,6 +415,63 @@ void startHttpServer() {
         request->send(200, MIME_TYPE_JSON, readRecentEvents(LittleFS).c_str());
     });
 
+    server.on("/api/obd/query", HTTP_GET, [](AsyncWebServerRequest *request) {
+        if (!obdConnected) {
+            request->send(503, MIME_TYPE_JSON, R"({"error":"OBD not connected"})");
+            return;
+        }
+
+        OBDQuery query = {};
+
+        if (request->hasParam("command")) {
+            query.mode = OBDQuery::RAW_COMMAND;
+            strncpy(query.command, request->getParam("command")->value().c_str(), sizeof(query.command) - 1);
+        } else if (request->hasParam("service") && request->hasParam("pid")) {
+            query.mode = OBDQuery::PID_QUERY;
+            query.service = request->getParam("service")->value().toInt();
+            query.pid = request->getParam("pid")->value().toInt();
+            if (request->hasParam("header")) {
+                query.header = strtoul(request->getParam("header")->value().c_str(), nullptr, 16);
+            }
+            if (request->hasParam("responses")) {
+                query.numResponses = request->getParam("responses")->value().toInt();
+            }
+            if (request->hasParam("bytes")) {
+                query.numExpectedBytes = request->getParam("bytes")->value().toInt();
+            }
+        } else {
+            request->send(400, MIME_TYPE_JSON, R"({"error":"Provide 'command' or 'service'+'pid' params"})");
+            return;
+        }
+
+        if (!OBD.submitQuery(query)) {
+            request->send(409, MIME_TYPE_JSON, R"({"error":"Query already pending or OBD busy"})");
+            return;
+        }
+
+        unsigned long deadline = millis() + QUERY_TIMEOUT_MS;
+        while (!OBD.isQueryDone() && static_cast<long>(millis() - deadline) < 0) {
+            delay(50);
+        }
+
+        if (!OBD.isQueryDone()) {
+            request->send(504, MIME_TYPE_JSON, R"({"error":"Query timed out"})");
+            return;
+        }
+
+        OBDQueryResult result = OBD.getQueryResult();
+        std::string payload;
+        JsonDocument doc;
+        doc["success"] = result.success;
+        doc["status"] = result.status;
+        doc["payload"] = result.payload;
+        if (query.mode == OBDQuery::PID_QUERY) {
+            doc["value"] = result.value;
+        }
+        serializeJson(doc, payload);
+        request->send(200, MIME_TYPE_JSON, payload.c_str());
+    });
+
     server.begin(LittleFS);
 }
 

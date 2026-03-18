@@ -1,0 +1,137 @@
+<!--
+~ This program is free software; you can use it, redistribute it
+~ and / or modify it under the terms of the GNU General Public License
+~ (GPL) as published by the Free Software Foundation; either version 3
+~ of the License or (at your option) any later version.
+~
+~ This program is distributed in the hope that it will be useful, but
+~  WITHOUT ANY WARRANTY; without even the implied warranty of
+~  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+~  GNU General Public License for more details.
+~
+~  You should have received a copy of the GNU General Public License
+~  along with this program, in a file called gpl.txt or license.txt.
+~  If not, write to the Free Software Foundation Inc.,
+~  59 Temple Place - Suite 330, Boston, MA  02111-1307 USA
+-->
+
+<div id="pidQuery">
+    <fieldset>
+        <legend>OBD Query</legend>
+
+        <div class="mb-3">
+            <div class="btn-group btn-group-sm" role="group">
+                <button type="button" class="btn" [class.btn-primary]="mode === 'pid'"
+                        [class.btn-outline-primary]="mode !== 'pid'" (click)="onModeChange('pid')">PID Query
+                </button>
+                <button type="button" class="btn" [class.btn-primary]="mode === 'raw'"
+                        [class.btn-outline-primary]="mode !== 'raw'" (click)="onModeChange('raw')">Raw Command
+                </button>
+            </div>
+        </div>
+
+        @if (mode === 'raw') {
+            <form [formGroup]="rawForm" (ngSubmit)="submitRaw()">
+                <div class="row mb-3">
+                    <div class="col-sm-9">
+                        <input type="text" class="form-control form-control-sm" formControlName="command"
+                               placeholder="e.g. AT RV, 010C, 0100">
+                    </div>
+                    <div class="col-sm-3">
+                        <button type="submit" class="btn btn-sm btn-primary w-100"
+                                [disabled]="rawForm.invalid || querying">
+                            @if (querying) {
+                                <span class="spinner-border spinner-border-sm"></span>
+                            } @else {
+                                Send
+                            }
+                        </button>
+                    </div>
+                </div>
+            </form>
+        }
+
+        @if (mode === 'pid') {
+            <form [formGroup]="pidForm" (ngSubmit)="submitPid()">
+                <div class="row mb-2">
+                    <div class="col-sm-4">
+                        <label class="form-label form-label-sm">Service</label>
+                        <input type="number" class="form-control form-control-sm" formControlName="service"
+                               placeholder="1" min="0" max="255">
+                    </div>
+                    <div class="col-sm-4">
+                        <label class="form-label form-label-sm">PID (dec)</label>
+                        <input type="number" class="form-control form-control-sm" formControlName="pid"
+                               placeholder="12" min="0" max="65535">
+                    </div>
+                    <div class="col-sm-4">
+                        <label class="form-label form-label-sm">Header (hex, 0=default)</label>
+                        <input type="number" class="form-control form-control-sm" formControlName="header"
+                               placeholder="0" min="0">
+                    </div>
+                </div>
+                <div class="row mb-3">
+                    <div class="col-sm-4">
+                        <label class="form-label form-label-sm">Num Responses</label>
+                        <input type="number" class="form-control form-control-sm" formControlName="responses"
+                               placeholder="1" min="0" max="16">
+                    </div>
+                    <div class="col-sm-4">
+                        <label class="form-label form-label-sm">Expected Bytes</label>
+                        <input type="number" class="form-control form-control-sm" formControlName="bytes"
+                               placeholder="2" min="1" max="16">
+                    </div>
+                    <div class="col-sm-4 d-flex align-items-end">
+                        <button type="submit" class="btn btn-sm btn-primary w-100"
+                                [disabled]="pidForm.invalid || querying">
+                            @if (querying) {
+                                <span class="spinner-border spinner-border-sm"></span>
+                            } @else {
+                                Query PID
+                            }
+                        </button>
+                    </div>
+                </div>
+            </form>
+        }
+    </fieldset>
+
+    @if (history.length > 0) {
+        <fieldset>
+            <legend>
+                Results
+                <button class="btn btn-sm btn-outline-secondary ms-2" (click)="clearHistory()">Clear</button>
+            </legend>
+            <div class="table-responsive">
+                <table class="table table-sm table-striped">
+                    <thead>
+                    <tr>
+                        <th>Time</th>
+                        <th>Query</th>
+                        <th>Status</th>
+                        <th>Value</th>
+                        <th>Raw Payload</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    @for (entry of history; track entry.timestamp) {
+                        <tr [class.table-danger]="!entry.result.success">
+                            <td class="text-nowrap">{{ entry.timestamp | date:'HH:mm:ss' }}</td>
+                            <td>{{ entry.query }}</td>
+                            <td>
+                                @if (entry.result.success) {
+                                    <span class="badge bg-success">OK</span>
+                                } @else {
+                                    <span class="badge bg-danger">ERR {{ entry.result.status }}</span>
+                                }
+                            </td>
+                            <td>{{ entry.result.value !== undefined ? entry.result.value : '-' }}</td>
+                            <td><code>{{ entry.result.payload }}</code></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </fieldset>
+    }
+</div>

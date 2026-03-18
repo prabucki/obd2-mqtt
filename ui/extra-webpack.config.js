@@ -108,6 +108,16 @@ module.exports = {
                 response.json(dtcs);
             });
 
+            devServer.app.get("/api/obd/query", (request, response) => {
+                const result = {
+                    success: true,
+                    status: 0,
+                    payload: "41 0C 1A F8",
+                    value: 1726
+                };
+                setTimeout(() => response.json(result), 500);
+            });
+
             devServer.app.get("/api/ota/start", (request, response) => {
                 setTimeout(() => {
                     response.status(200);

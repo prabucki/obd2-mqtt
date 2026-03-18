@@ -22,6 +22,7 @@ import {
     DiscoveredDevices,
     DTCs,
     ModemInfo,
+    OBDQueryResult,
     OBDState,
     OTAMode,
     Settings,
@@ -76,6 +77,18 @@ export class ApiService {
 
     updateStates(states: Array<OBDState>) {
         return this.$http.put<Array<OBDState>>("/api/states", states);
+    }
+
+    queryOBDCommand(command: string) {
+        return this.$http.get<OBDQueryResult>("/api/obd/query", {params: {command}});
+    }
+
+    queryOBDPid(service: number, pid: number, header?: number, responses?: number, bytes?: number) {
+        const params: any = {service: service.toString(), pid: pid.toString()};
+        if (header !== undefined && header > 0) params.header = header.toString(16).toUpperCase();
+        if (responses !== undefined && responses > 0) params.responses = responses.toString();
+        if (bytes !== undefined && bytes > 0) params.bytes = bytes.toString();
+        return this.$http.get<OBDQueryResult>("/api/obd/query", {params});
     }
 
     discoveredDevices() {

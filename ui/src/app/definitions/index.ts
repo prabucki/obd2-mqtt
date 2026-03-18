@@ -20,6 +20,7 @@ export * from "./discoveredDevices";
 export * from "./dtcs";
 export * from "./homeAssistant";
 export * from "./modemInfo";
+export * from "./obdQuery";
 export * from "./obdStates";
 export * from "./ota";
 export * from "./settings";

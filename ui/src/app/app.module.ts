@@ -26,6 +26,7 @@ import {
     DeviceInfoComponent,
     OBDStatesComponent,
     OTAComponent,
+    PidQueryComponent,
     SettingsComponent,
     ToastsComponent
 } from "./components";
@@ -39,6 +40,7 @@ import { NgbHighlight, NgbTypeahead } from "@ng-bootstrap/ng-bootstrap";
         AppComponent,
         DeviceInfoComponent,
         OBDStatesComponent,
+        PidQueryComponent,
         SettingsComponent,
     ],
     imports: [
@@ -51,6 +53,7 @@ import { NgbHighlight, NgbTypeahead } from "@ng-bootstrap/ng-bootstrap";
                 {path: "", component: DeviceInfoComponent},
                 {path: "settings", component: SettingsComponent},
                 {path: "states", component: OBDStatesComponent},
+                {path: "query", component: PidQueryComponent},
                 {path: "ota", component: OTAComponent},
             ],
             {useHash: true}

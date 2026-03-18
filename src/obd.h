@@ -21,11 +21,15 @@
 #include <BluetoothSerial.h>
 #endif
 
+#include <atomic>
 #include <bitset>
 #include <FS.h>
 #include <OBDStates.h>
 
 #include "ELMduino.h"
+
+#define QUERY_TIMEOUT_MS    5000
+#define QUERY_MAX_PAYLOAD   256
 
 // ELM327
 // https://cdn.sparkfun.com/assets/learn_tutorials/8/3/ELM327DS.pdf
@@ -84,6 +88,24 @@ public:
     void clear();
 };
 
+struct OBDQuery {
+    enum Mode { RAW_COMMAND = 0, PID_QUERY = 1 };
+    Mode mode = RAW_COMMAND;
+    char command[64] = {0};
+    uint8_t service = 0;
+    uint16_t pid = 0;
+    uint32_t header = 0;
+    uint8_t numResponses = 1;
+    uint8_t numExpectedBytes = 2;
+};
+
+struct OBDQueryResult {
+    bool success = false;
+    double value = 0;
+    char payload[QUERY_MAX_PAYLOAD] = {0};
+    int8_t status = 0;
+};
+
 class OBDClass : public OBDStates {
 #ifdef USE_BLE
     BLESerial serialBLE;
@@ -96,6 +118,13 @@ class OBDClass : public OBDStates {
     bool stopConnect = false;
     bool reconnectPending = false;
     unsigned long reconnectAt = 0;
+
+    std::atomic_bool queryPending{false};
+    std::atomic_bool queryDone{false};
+    OBDQuery pendingQuery;
+    OBDQueryResult queryResult;
+
+    void executeQuery();
 
     String devName;
     String devMac;
@@ -185,6 +214,12 @@ public:
     std::string getConnectedBTAddress() const;
 
     uint16_t getPayloadLength() const;
+
+    bool submitQuery(const OBDQuery &query);
+
+    bool isQueryDone() const;
+
+    OBDQueryResult getQueryResult();
 };
 
 extern OBDClass OBD;
