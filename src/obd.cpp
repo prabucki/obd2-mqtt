@@ -427,10 +427,15 @@ BTScanResults *OBDClass::discoverBtDevices() {
     if (serialBt.discoverAsync([](BTAdvertisedDevice *pDevice) {
         Serial.printf(">>>>>>>>>>>Found a new device: %s\n", pDevice->toString().c_str());
     })) {
-        delay(BT_DISCOVER_TIME);
+        const unsigned long scanStart = millis();
+        const unsigned long deadline = scanStart + BT_DISCOVER_TIME;
+        while (!stopConnect && static_cast<long>(millis() - deadline) < 0) {
+            delay(100);
+        }
         Serial.print("Stopping discover...");
         serialBt.discoverAsyncStop();
         Serial.println("stopped");
+        logWatchdog("obd", "bt_discovery", millis() - scanStart, 5000);
         delay(5000);
 
         if (btDeviceList->getCount() > 0) {
@@ -459,10 +464,15 @@ BLEScanResultsSet *OBDClass::discoverBLEDevices() {
     if (serialBLE.discoverAsync([](const NimBLEAdvertisedDevice *pDevice) {
         Serial.printf(">>>>>>>>>>>Found a new device: %s\n", pDevice->toString().c_str());
     })) {
-        delay(BT_DISCOVER_TIME);
+        const unsigned long scanStart = millis();
+        const unsigned long deadline = scanStart + BT_DISCOVER_TIME;
+        while (!stopConnect && static_cast<long>(millis() - deadline) < 0) {
+            delay(100);
+        }
         Serial.print("Stopping discover...");
         serialBLE.discoverAsyncStop();
         Serial.println("stopped");
+        logWatchdog("obd", "ble_discovery", millis() - scanStart, 5000);
         delay(5000);
 
         if (bleDeviceList != nullptr && bleDeviceList->getCount() > 0) {
@@ -494,6 +504,7 @@ void OBDClass::scheduleReconnect() {
     reconnectAt = millis() + 2000;
     connectedBTAddress.clear();
     elm327.connected = false;
+    logTransition("obd", "connected", "reconnecting", "transport_disconnected");
 
     if (connectErrorCallback) {
         connectErrorCallback();
@@ -533,198 +544,217 @@ void OBDClass::end() {
 
 void OBDClass::connect(bool reconnect) {
     stopConnect = false;
-
-connect:
-    if (stopConnect || reconnect && !initDone) {
+    if (reconnect && !initDone) {
         return;
     }
 
-    reconnectPending = false;
-    reconnectAt = 0;
+    while (!stopConnect) {
+        reconnectPending = false;
+        reconnectAt = 0;
 
-    if (reconnect) {
-        resetTransport();
-    }
+        if (reconnect) {
+            resetTransport();
+        }
 
 #ifdef USE_BLE
-    if (!serialBLE.begin("OBD2MQTT")) {
-        Serial.println("========== serialBLE failed!");
-        ESP.restart();
-    }
+        if (!serialBLE.begin("OBD2MQTT")) {
+            Serial.println("========== serialBLE failed!");
+            logEvent("error", "obd", "transport_begin_failed", "serial_ble_begin_failed");
+            ESP.restart();
+        }
 #else
-    if (!serialBt.begin("OBD2MQTT", true)) {
-        Serial.println("========== serialBT failed!");
-        ESP.restart();
-    }
+        if (!serialBt.begin("OBD2MQTT", true)) {
+            Serial.println("========== serialBT failed!");
+            logEvent("error", "obd", "transport_begin_failed", "serial_bt_begin_failed");
+            ESP.restart();
+        }
 #endif
 
-    if (devMac.isEmpty()) {
+        bool phase1Connected = false;
+
+        if (devMac.isEmpty()) {
 #ifdef USE_BLE
-        BLEScanResultsSet *bleDeviceList = discoverBLEDevices();
+            BLEScanResultsSet *bleDeviceList = discoverBLEDevices();
 
-        if (bleDeviceList == nullptr) {
-            Serial.println("Didn't find any devices");
-            if (connectErrorCallback) {
-                connectErrorCallback();
-            }
-        } else {
-            NimBLEAddress addr = NimBLEAddress();
+            if (bleDeviceList == nullptr) {
+                Serial.println("Didn't find any devices");
+                logEvent("warn", "obd", "discovery_failed", "ble_device_not_found");
+            } else {
+                NimBLEAddress addr = NimBLEAddress();
 
-            if (devDiscoveredCallback != nullptr && bleDeviceList->getCount() != 0) {
-                devDiscoveredCallback(bleDeviceList);
-            }
+                if (devDiscoveredCallback != nullptr && bleDeviceList->getCount() != 0) {
+                    devDiscoveredCallback(bleDeviceList);
+                }
 
-            Serial.printf("Search device: %s\n", devName.c_str());
-            for (int i = 0; i < bleDeviceList->getCount(); i++) {
-                NimBLEAdvertisedDevice *device = bleDeviceList->getDevice(i);
-                if (strcmp(device->getName().c_str(), devName.c_str()) == 0) {
-                    Serial.printf(" ----- %s  %s %d\n", device->getAddress().toString().c_str(),
-                                  device->getName().c_str(), device->getRSSI());
-                    addr = NimBLEAddress(device->getAddress());
+                Serial.printf("Search device: %s\n", devName.c_str());
+                for (int i = 0; i < bleDeviceList->getCount(); i++) {
+                    NimBLEAdvertisedDevice *device = bleDeviceList->getDevice(i);
+                    if (strcmp(device->getName().c_str(), devName.c_str()) == 0) {
+                        Serial.printf(" ----- %s  %s %d\n", device->getAddress().toString().c_str(),
+                                      device->getName().c_str(), device->getRSSI());
+                        addr = NimBLEAddress(device->getAddress());
+                    }
+                }
+
+                if (!stopConnect && addr) {
+                    Serial.printf("connecting to %s\n", addr.toString().c_str());
+                    const unsigned long connectStart = millis();
+                    if (serialBLE.connect(addr)) {
+                        connectedBTAddress = addr.toString();
+                        phase1Connected = true;
+                    }
+                    logWatchdog("obd", "ble_transport_connect", millis() - connectStart, 3000);
                 }
             }
+#else
+            BTScanResults *btDeviceList = discoverBtDevices();
+
+            if (btDeviceList == nullptr) {
+                Serial.println("Didn't find any devices");
+                logEvent("warn", "obd", "discovery_failed", "bt_device_not_found");
+            } else {
+                BTAddress addr;
+                int channel = 0;
+
+                if (devDiscoveredCallback != nullptr && btDeviceList->getCount() != 0) {
+                    devDiscoveredCallback(btDeviceList);
+                }
+
+                Serial.printf("Search device: %s\n", devName.c_str());
+                for (int i = 0; i < btDeviceList->getCount(); i++) {
+                    BTAdvertisedDevice *device = btDeviceList->getDevice(i);
+                    if (strcmp(device->getName().c_str(), devName.c_str()) == 0) {
+                        Serial.printf(" ----- %s  %s %d\n", device->getAddress().toString().c_str(),
+                                      device->getName().c_str(), device->getRSSI());
+                        const unsigned long channelsStart = millis();
+                        std::map<int, std::string> channels = serialBt.getChannels(device->getAddress());
+                        logWatchdog("obd", "bt_get_channels", millis() - channelsStart, 3000);
+                        Serial.printf("scanned for services, found %d\n", channels.size());
+                        for (auto const &entry: channels) {
+                            Serial.printf("     channel %d (%s)\n", entry.first, entry.second.c_str());
+                        }
+                        if (!channels.empty()) {
+                            addr = device->getAddress();
+                            channel = channels.begin()->first;
+                        }
+                    }
+                }
+
+                if (!stopConnect && addr) {
+                    Serial.printf("connecting to %s - %d\n", addr.toString().c_str(), channel);
+                    const unsigned long connectStart = millis();
+                    if (serialBt.connect(addr, channel, ESP_SPP_SEC_NONE, ESP_SPP_ROLE_SLAVE)) {
+                        connectedBTAddress = addr.toString().c_str();
+                        phase1Connected = true;
+                    }
+                    logWatchdog("obd", "bt_transport_connect", millis() - connectStart, 3000);
+                }
+            }
+#endif
+        } else {
+            byte mac[6];
+            parseBytes(devMac.c_str(), ':', mac, 6, 16);
+#ifdef USE_BLE
+            NimBLEAddress addr = NimBLEAddress(mac, 0);
 
             if (!stopConnect && addr) {
                 Serial.printf("connecting to %s\n", addr.toString().c_str());
+                const unsigned long connectStart = millis();
                 if (serialBLE.connect(addr)) {
                     connectedBTAddress = addr.toString();
+                    phase1Connected = true;
                 }
+                logWatchdog("obd", "ble_transport_connect", millis() - connectStart, 3000);
             }
-        }
 #else
-        BTScanResults *btDeviceList = discoverBtDevices();
-
-        if (btDeviceList == nullptr) {
-            Serial.println("Didn't find any devices");
-            if (connectErrorCallback) {
-                connectErrorCallback();
-            }
-        } else {
-            BTAddress addr;
+            BTAddress addr = mac;
             int channel = 0;
 
-            if (devDiscoveredCallback != nullptr && btDeviceList->getCount() != 0) {
-                devDiscoveredCallback(btDeviceList);
+            const unsigned long channelsStart = millis();
+            std::map<int, std::string> channels = serialBt.getChannels(addr);
+            logWatchdog("obd", "bt_get_channels", millis() - channelsStart, 3000);
+            Serial.printf("scanned for services, found %d\n", channels.size());
+            for (auto const &entry: channels) {
+                Serial.printf("     channel %d (%s)\n", entry.first, entry.second.c_str());
             }
 
-            Serial.printf("Search device: %s\n", devName.c_str());
-            for (int i = 0; i < btDeviceList->getCount(); i++) {
-                BTAdvertisedDevice *device = btDeviceList->getDevice(i);
-                if (strcmp(device->getName().c_str(), devName.c_str()) == 0) {
-                    Serial.printf(" ----- %s  %s %d\n", device->getAddress().toString().c_str(),
-                                  device->getName().c_str(), device->getRSSI());
-                    std::map<int, std::string> channels = serialBt.getChannels(device->getAddress());
-                    Serial.printf("scanned for services, found %d\n", channels.size());
-                    for (auto const &entry: channels) {
-                        Serial.printf("     channel %d (%s)\n", entry.first, entry.second.c_str());
-                    }
-                    if (!channels.empty()) {
-                        addr = device->getAddress();
-                        channel = channels.begin()->first;
-                    }
-                }
+            if (!channels.empty()) {
+                channel = channels.begin()->first;
             }
 
             if (!stopConnect && addr) {
                 Serial.printf("connecting to %s - %d\n", addr.toString().c_str(), channel);
+                const unsigned long connectStart = millis();
                 if (serialBt.connect(addr, channel, ESP_SPP_SEC_NONE, ESP_SPP_ROLE_SLAVE)) {
                     connectedBTAddress = addr.toString().c_str();
+                    phase1Connected = true;
                 }
+                logWatchdog("obd", "bt_transport_connect", millis() - connectStart, 3000);
             }
-        }
 #endif
-    } else {
-        byte mac[6];
-        parseBytes(devMac.c_str(), ':', mac, 6, 16);
-#ifdef USE_BLE
-        NimBLEAddress addr = NimBLEAddress(mac, 0);
+        }
 
-        if (!stopConnect && addr) {
-            Serial.printf("connecting to %s\n", addr.toString().c_str());
-            if (serialBLE.connect(addr)) {
-                connectedBTAddress = addr.toString();
+        if (!stopConnect && !phase1Connected) {
+            Serial.println("Couldn't connect to OBD scanner - Phase 1");
+            logEvent("warn", "obd", "connect_phase1_failed", "transport_connect_failed");
+        }
+
+#ifdef USE_BLE
+        if (!stopConnect && !serialBLE.isClosed() && serialBLE.connected()) {
+            int retryCount = 0;
+            while (!elm327.begin(serialBLE, debug, 2000, protocol) && retryCount < 3 && !stopConnect) {
+                Serial.println("Couldn't connect to OBD scanner - Phase 2");
+                logEvent("warn", "obd", "connect_phase2_retry", "elm327_begin_failed", retryCount + 1);
+                delay(BT_DISCOVER_TIME);
+                retryCount++;
             }
         }
 #else
-        BTAddress addr = mac;
-        int channel = 0;
-
-        std::map<int, std::string> channels = serialBt.getChannels(addr);
-        Serial.printf("scanned for services, found %d\n", channels.size());
-        for (auto const &entry: channels) {
-            Serial.printf("     channel %d (%s)\n", entry.first, entry.second.c_str());
-        }
-
-        if (!channels.empty()) {
-            channel = channels.begin()->first;
-        }
-
-        if (!stopConnect && addr) {
-            Serial.printf("connecting to %s - %d\n", addr.toString().c_str(), channel);
-            if (serialBt.connect(addr, channel, ESP_SPP_SEC_NONE, ESP_SPP_ROLE_SLAVE)) {
-                connectedBTAddress = addr.toString().c_str();
+        if (!stopConnect && !serialBt.isClosed() && serialBt.connected()) {
+            int retryCount = 0;
+            while (!elm327.begin(serialBt, debug, 2000, protocol) && retryCount < 3 && !stopConnect) {
+                Serial.println("Couldn't connect to OBD scanner - Phase 2");
+                logEvent("warn", "obd", "connect_phase2_retry", "elm327_begin_failed", retryCount + 1);
+                delay(BT_DISCOVER_TIME);
+                retryCount++;
             }
         }
 #endif
-    }
 
-#ifdef USE_BLE
-    if (!stopConnect && !serialBLE.isClosed() && serialBLE.connected()) {
-        int retryCount = 0;
-        while (!elm327.begin(serialBLE, debug, 2000, protocol) && retryCount < 3) {
-            Serial.println("Couldn't connect to OBD scanner - Phase 2");
-            delay(BT_DISCOVER_TIME);
-            retryCount++;
+        if (stopConnect) {
+            return;
         }
-#else
-    if (!stopConnect && !serialBt.isClosed() && serialBt.connected()) {
-        int retryCount = 0;
-        while (!elm327.begin(serialBt, debug, 2000, protocol) && retryCount < 3) {
-            Serial.println("Couldn't connect to OBD scanner - Phase 2");
-            delay(BT_DISCOVER_TIME);
-            retryCount++;
+
+        if (elm327.connected) {
+            Serial.println("Connected to ELM327");
+
+            if (connectedCallback) {
+                connectedCallback();
+            }
+
+            if (!reconnect) {
+                if (protocol == AUTOMATIC &&
+                    elm327.sendCommand_Blocking("AT DP") == ELM_SUCCESS &&
+                    strlen(elm327.payload) > 0) {
+                    auto protocol = String(elm327.payload);
+                    protocol.replace("AUTO", "");
+                    Serial.printf("ELM327 protocol: %s\n", protocol.c_str());
+                }
+                setCheckPidSupport(this->checkPidSupport);
+                elm327.specifyNumResponses = this->specifyNumResponses;
+                initDone = true;
+            }
+            return;
         }
-#endif
-    } else if (!stopConnect) {
-        Serial.println("Couldn't connect to OBD scanner - Phase 1");
-    }
 
-    // if connection stopped (AP connected) wait before reconnect
-    while (stopConnect) {
-        delay(BT_DISCOVER_TIME);
-    }
-
-    if (!elm327.connected) {
         delay(BT_DISCOVER_TIME);
         Serial.println("Restarting OBD connect.");
-#ifdef USE_BLE
-        serialBLE.end();
-#else
-        serialBt.end();
-#endif
+        logTransition("obd", "connecting", "reconnecting", "connect_retry");
+        resetTransport();
         if (connectErrorCallback) {
             connectErrorCallback();
         }
-        goto connect;
-    }
-
-    Serial.println("Connected to ELM327");
-
-    if (connectedCallback) {
-        connectedCallback();
-    }
-
-    if (!reconnect) {
-        if (protocol == AUTOMATIC &&
-            elm327.sendCommand_Blocking("AT DP") == ELM_SUCCESS &&
-            strlen(elm327.payload) > 0) {
-            auto protocol = String(elm327.payload);
-            protocol.replace("AUTO", "");
-            Serial.printf("ELM327 protocol: %s\n", protocol.c_str());
-        }
-        setCheckPidSupport(this->checkPidSupport);
-        elm327.specifyNumResponses = this->specifyNumResponses;
-        initDone = true;
+        reconnect = true;
     }
 }
 

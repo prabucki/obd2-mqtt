@@ -16,6 +16,7 @@
  */
 #include "gsm.h"
 
+#include <helper.h>
 #include <settings.h>
 
 #if defined(SIM800L_IP5306_VERSION_20190610) or defined(SIM800L_AXP192_VERSION_20200327) or defined(SIM800C_AXP192_VERSION_20200609) or defined(SIM800L_IP5306_VERSION_20200811)
@@ -428,15 +429,18 @@ bool GSM::checkNetwork(bool resetConnection) {
     // Make sure we're still registered on the network
     if (!modem.isNetworkConnected() || resetConnection) {
         Serial.println("Network disconnected");
+        logTransition("gsm", "connected", "reconnecting", resetConnection ? "forced_network_reset" : "network_disconnected");
 
         if (reconnectAttempts > 10) {
             resetModem();
             Serial.print("Restart modem...");
             if (!modem.init()) {
                 Serial.println("...fail");
+                logEvent("error", "gsm", "modem_init_failed", "reconnect_attempts_exceeded");
                 return false;
             }
             Serial.println("...success");
+            logTransition("gsm", "reconnecting", "modem_ready", "modem_reinitialized");
             reconnectAttempts = 0;
         }
 
@@ -451,15 +455,20 @@ bool GSM::checkNetwork(bool resetConnection) {
         }
 
         Serial.print("Waiting for network...");
+        const unsigned long networkStart = millis();
         if (!modem.waitForNetwork(20000L, true)) {
             Serial.println("...fail");
+            logWatchdog("gsm", "wait_for_network", millis() - networkStart, 10000);
+            logEvent("warn", "gsm", "network_wait_failed", "wait_for_network_timeout", millis() - networkStart);
             delay(3000);
             ++reconnectAttempts;
             return false;
         }
+        logWatchdog("gsm", "wait_for_network", millis() - networkStart, 10000);
         if (modem.isNetworkConnected()) {
             reconnectAttempts = 0;
             Serial.println("Network reconnected");
+            logTransition("gsm", "reconnecting", "connected", "network_reconnected");
         }
 
         if (isUseGPRS()) {
@@ -467,14 +476,19 @@ bool GSM::checkNetwork(bool resetConnection) {
             if (!modem.isGprsConnected()) {
                 Serial.println("GPRS disconnected");
                 Serial.printf("Connecting to %s...", Settings.Mobile.getAPN().c_str());
+                const unsigned long gprsStart = millis();
                 if (!modem.gprsConnect(Settings.Mobile.getAPN().c_str(), Settings.Mobile.getUsername().c_str(),
                                        Settings.Mobile.getPassword().c_str())) {
                     Serial.println("...fail");
+                    logWatchdog("gsm", "gprs_connect", millis() - gprsStart, 5000);
+                    logEvent("warn", "gsm", "gprs_connect_failed", "gprs_reconnect_failed", millis() - gprsStart);
                     delay(3000);
                     return false;
                 }
+                logWatchdog("gsm", "gprs_connect", millis() - gprsStart, 5000);
                 if (modem.isGprsConnected()) {
                     Serial.println("GPRS reconnected");
+                    logTransition("gsm", "gprs_disconnected", "gprs_connected", "gprs_reconnected");
 
                     ipAddress = modem.getLocalIP().c_str();
                     Serial.printf("IP Address: %s\n", ipAddress.c_str());

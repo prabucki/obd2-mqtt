@@ -16,6 +16,60 @@
  */
 #include "helper.h"
 
+#include <ArduinoJson.h>
+#include <LittleFS.h>
+
+namespace {
+constexpr const char *RECENT_EVENTS_FILE = "/recent_events.json";
+constexpr size_t RECENT_EVENTS_CAP = 32;
+
+void appendRecentEvent(fs::FS &fs,
+                       const char *level,
+                       const char *component,
+                       const char *action,
+                       const char *reason,
+                       unsigned long durationMs,
+                       const char *fromState,
+                       const char *toState) {
+    JsonDocument doc;
+
+    File file = fs.open(RECENT_EVENTS_FILE, FILE_READ);
+    if (file) {
+        deserializeJson(doc, file);
+        file.close();
+    }
+
+    JsonArray events = doc.is<JsonArray>() ? doc.as<JsonArray>() : doc.to<JsonArray>();
+    JsonObject event = events.add<JsonObject>();
+    event["ms"] = millis();
+    event["level"] = level;
+    event["component"] = component;
+    event["action"] = action;
+    event["reason"] = reason;
+    if (durationMs > 0) {
+        event["duration_ms"] = durationMs;
+    }
+    if (fromState != nullptr && fromState[0] != '\0') {
+        event["from"] = fromState;
+    }
+    if (toState != nullptr && toState[0] != '\0') {
+        event["to"] = toState;
+    }
+
+    while (events.size() > RECENT_EVENTS_CAP) {
+        events.remove(0);
+    }
+
+    file = fs.open(RECENT_EVENTS_FILE, FILE_WRITE);
+    if (!file) {
+        return;
+    }
+
+    serializeJson(doc, file);
+    file.close();
+}
+}
+
 String getVersion() {
     auto version = String(BUILD_GIT_BRANCH);
     if (!version.startsWith("v")) {
@@ -51,4 +105,61 @@ void parseBytes(const char *str, const char sep, byte *bytes, const int maxBytes
 
 std::string stripChars(const std::string &str, std::regex reg) {
     return std::regex_replace(str, reg, "");
+}
+
+void logEvent(const char *level,
+              const char *component,
+              const char *action,
+              const char *reason,
+              unsigned long durationMs) {
+    Serial.printf("[event] level=%s component=%s action=%s reason=%s duration_ms=%lu\n",
+                  level,
+                  component,
+                  action,
+                  reason,
+                  durationMs);
+    appendRecentEvent(LittleFS, level, component, action, reason, durationMs, "", "");
+}
+
+void logTransition(const char *component,
+                   const char *fromState,
+                   const char *toState,
+                   const char *reason) {
+    Serial.printf("[transition] component=%s from=%s to=%s reason=%s\n",
+                  component,
+                  fromState,
+                  toState,
+                  reason);
+    appendRecentEvent(LittleFS, "info", component, "transition", reason, 0, fromState, toState);
+}
+
+void logWatchdog(const char *component,
+                 const char *action,
+                 unsigned long durationMs,
+                 unsigned long thresholdMs) {
+    if (durationMs <= thresholdMs) {
+        return;
+    }
+
+    Serial.printf("[watchdog] component=%s action=%s duration_ms=%lu threshold_ms=%lu\n",
+                  component,
+                  action,
+                  durationMs,
+                  thresholdMs);
+    appendRecentEvent(LittleFS, "warn", component, action, "watchdog_threshold_exceeded", durationMs, "", "");
+}
+
+std::string readRecentEvents(fs::FS &fs) {
+    File file = fs.open(RECENT_EVENTS_FILE, FILE_READ);
+    if (!file || file.isDirectory()) {
+        return "[]";
+    }
+
+    std::string payload;
+    while (file.available()) {
+        payload.push_back(static_cast<char>(file.read()));
+    }
+    file.close();
+
+    return payload.empty() ? "[]" : payload;
 }

@@ -118,6 +118,7 @@ bool MQTT::connect(const char *clientId, const char *broker, const unsigned int 
         ++this->numReconnects;
         reconnectDelayMs = MQTT_CON_MIN_RETRY_DELAY;
         nextReconnectAttemptAt = 0;
+        logTransition("mqtt", "disconnected", "connected", "broker_connect_ok");
 
         for (auto &sub: subscriptions) {
             mqtt.subscribe(sub->getTopic().c_str());
@@ -127,12 +128,15 @@ bool MQTT::connect(const char *clientId, const char *broker, const unsigned int 
     }
 
     Serial.printf("...failed with state %d\n", mqtt.state());
+    char reason[32];
+    snprintf(reason, sizeof(reason), "broker_state_%d", mqtt.state());
     const unsigned long maxDelay = conTimeout > 0 ? static_cast<unsigned long>(conTimeout) : MQTT_CON_MAX_RETRY_DELAY;
     const unsigned long backoffDelay = reconnectDelayMs < maxDelay ? reconnectDelayMs : maxDelay;
     nextReconnectAttemptAt = millis() + backoffDelay;
     reconnectDelayMs = reconnectDelayMs < MQTT_CON_MAX_RETRY_DELAY / 2
                            ? reconnectDelayMs * 2
                            : MQTT_CON_MAX_RETRY_DELAY;
+    logEvent("warn", "mqtt", "connect_failed", reason, backoffDelay);
 
     return false;
 }
