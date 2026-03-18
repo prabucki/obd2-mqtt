@@ -558,15 +558,17 @@ void OBDClass::connect(bool reconnect) {
 
 #ifdef USE_BLE
         if (!serialBLE.begin("OBD2MQTT")) {
-            Serial.println("========== serialBLE failed!");
+            Serial.println("========== serialBLE failed! Retrying...");
             logEvent("error", "obd", "transport_begin_failed", "serial_ble_begin_failed");
-            ESP.restart();
+            delay(BT_DISCOVER_TIME);
+            continue;
         }
 #else
         if (!serialBt.begin("OBD2MQTT", true)) {
-            Serial.println("========== serialBT failed!");
+            Serial.println("========== serialBT failed! Retrying...");
             logEvent("error", "obd", "transport_begin_failed", "serial_bt_begin_failed");
-            ESP.restart();
+            delay(BT_DISCOVER_TIME);
+            continue;
         }
 #endif
 
