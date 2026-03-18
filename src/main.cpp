@@ -117,6 +117,7 @@ std::atomic<float> gpsLongitude{0};
 std::atomic<float> gpsAccuracy{0};
 
 std::atomic_bool clearDTC{false};
+std::atomic_bool obdReconnectRequested{false};
 std::atomic_bool mqttQueryResultReady{false};
 std::string mqttQueryResultPayload;
 
@@ -194,10 +195,8 @@ void WiFiAPStationDisconnected(WiFiEvent_t event, WiFiEventInfo_t info) {
 
     if (wifiAPStaConnected == 0) {
         DEBUG_PORT.println("AP all clients disconnected.");
-        OBD.begin(Settings.OBD2.getName(OBD_ADP_NAME), Settings.OBD2.getMAC(), Settings.OBD2.getProtocol(),
-                  Settings.OBD2.getCheckPIDSupport(), Settings.OBD2.getDebug(), Settings.OBD2.getSpecifyNumResponses());
-        OBD.connect(true);
         wifiAPInUse = false;
+        obdReconnectRequested = true;
     }
 }
 
@@ -977,6 +976,14 @@ void mqttSendData() {
 [[noreturn]] void readStatesTask(void *parameters) {
     for (;;) {
         if (!wifiAPInUse) {
+            if (obdReconnectRequested) {
+                obdReconnectRequested = false;
+                OBD.begin(Settings.OBD2.getName(OBD_ADP_NAME), Settings.OBD2.getMAC(),
+                          Settings.OBD2.getProtocol(), Settings.OBD2.getCheckPIDSupport(),
+                          Settings.OBD2.getDebug(), Settings.OBD2.getSpecifyNumResponses());
+                OBD.connect(true);
+            }
+
             if (clearDTC) {
                 DEBUG_PORT.print("DTC reset ");
                 if (OBD.resetDTCs()) {
@@ -995,9 +1002,7 @@ void mqttSendData() {
                 doc["success"] = result.success;
                 doc["status"] = result.status;
                 doc["payload"] = result.payload;
-                if (result.value != 0) {
-                    doc["value"] = result.value;
-                }
+                doc["value"] = result.value;
                 serializeJson(doc, mqttQueryResultPayload);
                 mqttQueryResultReady = true;
             }
