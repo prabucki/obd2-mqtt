@@ -125,6 +125,8 @@ size_t getESPHeapSize() {
 
 void deepSleep(const int sec) {
     log_d("Prepare nap...");
+    logEvent("info", "power", "deep_sleep_prepare", "sleep_requested", sec * 1000UL);
+    logTransition("power", "awake", "deep_sleep", "sleep_requested");
     WiFi.disconnect(true);
     OBD.end();
     gsm.powerOff();
@@ -409,19 +411,26 @@ void startHttpServer() {
         }
     });
 
+    server.on("/api/events", HTTP_GET, [](AsyncWebServerRequest *request) {
+        request->send(200, MIME_TYPE_JSON, readRecentEvents(LittleFS).c_str());
+    });
+
     server.begin(LittleFS);
 }
 
 void onOBDConnected() {
     obdConnected = true;
     obdConnectErrors = 0;
+    logTransition("obd", "connecting", "connected", "elm327_connected");
 }
 
 void onOBDConnectError() {
     obdConnected = false;
     ++obdConnectErrors;
+    logEvent("warn", "obd", "connect_error", "elm327_connect_failed", obdConnectErrors);
 #if DEVICE_CAN_DEEP_SLEEP && DEVICE_HAS_BATTERY
     if (GSM::isBatteryUsed() && obdConnectErrors > 5) {
+        logEvent("warn", "power", "deep_sleep_prepare", "too_many_obd_connect_errors");
         deepSleep(Settings.General.getSleepDuration());
     }
 #endif
@@ -918,6 +927,9 @@ void mqttSendData() {
                             drain && avgLU > Settings.General.getSleepTimeout() * 1000)) {
                         if (batVoltage < LOW_VOLTAGE_LEVEL) {
                             log_d("Battery has low voltage.");
+                            logEvent("warn", "power", "deep_sleep_prepare", "low_battery_voltage", batVoltage);
+                        } else {
+                            logEvent("warn", "power", "deep_sleep_prepare", "battery_drain_detected", batVoltage);
                         }
                         deepSleep(Settings.General.getSleepDuration());
                     }
@@ -940,26 +952,31 @@ void mqttSendData() {
                     float gsm_latitude = 0;
                     float gsm_longitude = 0;
                     float gsm_accuracy = 0;
+                    const unsigned long gsmReadStart = millis();
 
                     if ((allReadSuccessed |= gsm.readGSMLocation(gsm_latitude, gsm_longitude, gsm_accuracy))) {
                         gsmLatitude = gsm_latitude;
                         gsmLongitude = gsm_longitude;
                         gsmAccuracy = gsm_accuracy;
                     }
+                    logWatchdog("gsm", "read_gsm_location", millis() - gsmReadStart, 2000);
                 }
 
                 if (GSM::hasGPSLocation()) {
                     float gps_latitude = 0;
                     float gps_longitude = 0;
                     float gps_accuracy = 0;
+                    const unsigned long gpsReadStart = millis();
 
                     bool gpsRead = gsm.readGPSLocation(gps_latitude, gps_longitude, gps_accuracy);
+                    logWatchdog("gps", "read_gps_location", millis() - gpsReadStart, 2000);
                     allReadSuccessed |= gpsRead;
                     if (gpsRead) {
                         gpsLatitude = gps_latitude;
                         gpsLongitude = gps_longitude;
                         gpsAccuracy = gps_accuracy;
                     } else {
+                        logEvent("warn", "gps", "read_location_failed", "gps_fix_unavailable", millis() - gpsReadStart);
                         gsm.checkGPS();
                     }
                 }
@@ -982,6 +999,7 @@ void mqttSendData() {
                     Settings.MQTT.getPassword().c_str(),
                     static_cast<mqttProtocol>(Settings.MQTT.getProtocol())
                 )) {
+                    logTransition("mqtt", "connected", "disconnected", "connect_attempt_failed");
                     gsm.checkNetwork(true);
                 }
             } else {

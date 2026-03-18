@@ -16,6 +16,7 @@
  */
 #pragma once
 #include <Arduino.h>
+#include <FS.h>
 #include <vector>
 #include <string>
 #include <regex>
@@ -49,3 +50,21 @@ void parseBytes(const char *str, char sep, byte *bytes, int maxBytes, int base);
  * @param reg the regex, default <code>[^a-zA-Z0-9_-]</code>
  */
 std::string stripChars(const std::string &str, std::regex reg = std::regex("[^a-zA-Z0-9_-]"));
+
+void logEvent(const char *level,
+              const char *component,
+              const char *action,
+              const char *reason,
+              unsigned long durationMs = 0);
+
+void logTransition(const char *component,
+                   const char *fromState,
+                   const char *toState,
+                   const char *reason);
+
+void logWatchdog(const char *component,
+                 const char *action,
+                 unsigned long durationMs,
+                 unsigned long thresholdMs);
+
+std::string readRecentEvents(fs::FS &fs);
