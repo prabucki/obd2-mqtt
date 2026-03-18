@@ -44,7 +44,8 @@
 
 #define MQTT_CLIENT_ID      "obd2mqtt"
 
-#define MQTT_CON_RETRIES    10
+#define MQTT_CON_MIN_RETRY_DELAY  500
+#define MQTT_CON_MAX_RETRY_DELAY  30000
 
 typedef enum {
     USE_MQTT = 0,
@@ -78,6 +79,8 @@ class MQTT {
     std::string maintopic = "obd2mqtt";
     std::string identifier;
     std::string identifierName;
+    unsigned long nextReconnectAttemptAt = 0;
+    unsigned long reconnectDelayMs = MQTT_CON_MIN_RETRY_DELAY;
 
     std::vector<MQTTSubscription *> subscriptions = {};
 

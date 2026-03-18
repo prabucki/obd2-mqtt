@@ -94,6 +94,10 @@ void MQTT::setClient(Client *client) {
 
 bool MQTT::connect(const char *clientId, const char *broker, const unsigned int port, const char *username,
                    const char *password, mqttProtocol protocol, int conTimeout) {
+    if (nextReconnectAttemptAt != 0 && static_cast<long>(millis() - nextReconnectAttemptAt) < 0) {
+        return false;
+    }
+
     if (protocol == USE_MQTT) {
         mqtt.setClient(*client);
         mqtt.setServer(broker, port);
@@ -107,25 +111,28 @@ bool MQTT::connect(const char *clientId, const char *broker, const unsigned int 
         this->callback(topic, payload, length);
     });
 
-    int numFailed = 0;
-    while (!mqtt.connected() && numFailed < MQTT_CON_RETRIES) {
-        Serial.printf("Client %s connects to the MQTT broker...", clientId);
-        std::string lwtTopic = maintopic + "/" + createFieldTopic(LWT_TOPIC);
-        if (mqtt.connect(clientId, username, password, lwtTopic.c_str(), 0, false, LWT_DISCONNECTED, true)) {
-            Serial.println("...connected.");
-            ++this->numReconnects;
+    Serial.printf("Client %s connects to the MQTT broker...", clientId);
+    std::string lwtTopic = maintopic + "/" + createFieldTopic(LWT_TOPIC);
+    if (mqtt.connect(clientId, username, password, lwtTopic.c_str(), 0, false, LWT_DISCONNECTED, true)) {
+        Serial.println("...connected.");
+        ++this->numReconnects;
+        reconnectDelayMs = MQTT_CON_MIN_RETRY_DELAY;
+        nextReconnectAttemptAt = 0;
 
-            for (auto &sub: subscriptions) {
-                mqtt.subscribe(sub->getTopic().c_str());
-            }
-
-            return true;
+        for (auto &sub: subscriptions) {
+            mqtt.subscribe(sub->getTopic().c_str());
         }
 
-        Serial.printf("...failed with state %d\n", mqtt.state());
-        delay(conTimeout / MQTT_CON_RETRIES);
-        ++numFailed;
+        return true;
     }
+
+    Serial.printf("...failed with state %d\n", mqtt.state());
+    const unsigned long maxDelay = conTimeout > 0 ? static_cast<unsigned long>(conTimeout) : MQTT_CON_MAX_RETRY_DELAY;
+    const unsigned long backoffDelay = reconnectDelayMs < maxDelay ? reconnectDelayMs : maxDelay;
+    nextReconnectAttemptAt = millis() + backoffDelay;
+    reconnectDelayMs = reconnectDelayMs < MQTT_CON_MAX_RETRY_DELAY / 2
+                           ? reconnectDelayMs * 2
+                           : MQTT_CON_MAX_RETRY_DELAY;
 
     return false;
 }

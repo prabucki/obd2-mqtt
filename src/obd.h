@@ -94,6 +94,8 @@ class OBDClass : public OBDStates {
 
     bool initDone = false;
     bool stopConnect = false;
+    bool reconnectPending = false;
+    unsigned long reconnectAt = 0;
 
     String devName;
     String devMac;
@@ -128,6 +130,10 @@ class OBDClass : public OBDStates {
 
     BLEScanResultsSet *discoverBLEDevices();
 #endif
+
+    void resetTransport();
+
+    void scheduleReconnect();
 
     template<typename T>
     void fromJSON(T *state, JsonDocument &doc);
