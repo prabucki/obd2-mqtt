@@ -15,6 +15,7 @@ export default defineConfig({
         compression({
             algorithm: 'gzip',
             exclude: [/\.(gz)$/],
+            compressionOptions: { level: 9 },
         }),
     ],
     build: {
