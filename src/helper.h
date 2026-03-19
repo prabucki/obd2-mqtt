@@ -19,7 +19,6 @@
 #include <FS.h>
 #include <vector>
 #include <string>
-#include <regex>
 
 String getVersion();
 
@@ -49,7 +48,7 @@ void parseBytes(const char *str, char sep, byte *bytes, int maxBytes, int base);
  * @param str the string
  * @param reg the regex, default <code>[^a-zA-Z0-9_-]</code>
  */
-std::string stripChars(const std::string &str, std::regex reg = std::regex("[^a-zA-Z0-9_-]"));
+std::string stripChars(const std::string &str);
 
 void logEvent(const char *level,
               const char *component,

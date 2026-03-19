@@ -103,8 +103,15 @@ void parseBytes(const char *str, const char sep, byte *bytes, const int maxBytes
     }
 }
 
-std::string stripChars(const std::string &str, std::regex reg) {
-    return std::regex_replace(str, reg, "");
+std::string stripChars(const std::string &str) {
+    std::string result;
+    result.reserve(str.size());
+    for (char c : str) {
+        if (isalnum(c) || c == '_' || c == '-') {
+            result += c;
+        }
+    }
+    return result;
 }
 
 void logEvent(const char *level,

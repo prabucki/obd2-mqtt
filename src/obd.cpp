@@ -17,6 +17,7 @@
 
 #include "obd.h"
 
+#include <cstring>
 #include <OBDStates.h>
 #include <ExprParser.h>
 #include "helper.h"
