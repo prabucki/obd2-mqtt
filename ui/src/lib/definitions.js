@@ -52,6 +52,10 @@ export const BuildInExpressionFuncs = ['afRatio', 'density', 'numDTCs'];
 
 export const ReadFunctions = [
     { name: 'batteryVoltage', description: 'Battery Voltage' },
+    { name: 'mode09Vin', description: 'Mode 09 VIN' },
+    { name: 'mode09CalibrationId', description: 'Mode 09 Calibration ID' },
+    { name: 'mode09Cvn', description: 'Mode 09 Calibration Verification Number' },
+    { name: 'mode09EcuName', description: 'Mode 09 ECU Name' },
 ];
 
 export const ValueFormatFunctions = [
@@ -60,6 +64,9 @@ export const ValueFormatFunctions = [
     { name: 'toGallons', description: 'Convert L to gal' },
     { name: 'toMPG', description: 'Convert L/100km to MPG' },
     { name: 'payload', description: 'Output raw payload' },
+    { name: 'mode09Vin', description: 'Decode Mode 09 VIN' },
+    { name: 'mode09AsciiItems', description: 'Decode Mode 09 ASCII items' },
+    { name: 'mode09HexItems', description: 'Decode Mode 09 hex items' },
 ];
 
 export const DeviceClasses = [

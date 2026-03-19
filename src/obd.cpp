@@ -17,10 +17,148 @@
 
 #include "obd.h"
 
+#include <cctype>
 #include <cstring>
+#include <string>
+#include <vector>
 #include <OBDStates.h>
 #include <ExprParser.h>
 #include "helper.h"
+
+namespace {
+    bool isHexChar(const char c) {
+        return std::isxdigit(static_cast<unsigned char>(c)) != 0;
+    }
+
+    std::vector<uint8_t> hexToBytes(const char *hex) {
+        std::vector<uint8_t> bytes;
+        if (hex == nullptr) {
+            return bytes;
+        }
+
+        const size_t len = strlen(hex);
+        bytes.reserve(len / 2);
+
+        for (size_t i = 0; i + 1 < len; i += 2) {
+            if (!isHexChar(hex[i]) || !isHexChar(hex[i + 1])) {
+                continue;
+            }
+
+            char tmp[3] = {hex[i], hex[i + 1], '\0'};
+            bytes.push_back(static_cast<uint8_t>(strtol(tmp, nullptr, 16)));
+        }
+
+        return bytes;
+    }
+
+    std::string joinStrings(const std::vector<std::string> &items, const char *separator) {
+        std::string out;
+        for (size_t i = 0; i < items.size(); ++i) {
+            if (items[i].empty()) {
+                continue;
+            }
+
+            if (!out.empty()) {
+                out += separator;
+            }
+            out += items[i];
+        }
+
+        return out;
+    }
+
+    std::vector<std::string> parseMode09AsciiItems(const char *payload, const uint8_t infoType) {
+        std::vector<std::string> items;
+        std::string current;
+        bool seenHeader = false;
+
+        const auto bytes = hexToBytes(payload);
+        for (size_t i = 0; i < bytes.size(); ++i) {
+            if (i + 2 < bytes.size() && bytes[i] == 0x49 && bytes[i + 1] == infoType && bytes[i + 2] > 0 &&
+                bytes[i + 2] < 0x20) {
+                seenHeader = true;
+                if (!current.empty()) {
+                    items.push_back(current);
+                    current.clear();
+                }
+                i += 2;
+                continue;
+            }
+
+            if (!seenHeader) {
+                continue;
+            }
+
+            const char ch = static_cast<char>(bytes[i]);
+            if (std::isprint(static_cast<unsigned char>(ch)) != 0 && ch != '\r' && ch != '\n') {
+                current.push_back(ch);
+            }
+        }
+
+        if (!current.empty()) {
+            items.push_back(current);
+        }
+
+        return items;
+    }
+
+    std::vector<std::string> parseMode09HexItems(const char *payload, const uint8_t infoType) {
+        std::vector<std::string> items;
+        std::string current;
+        bool seenHeader = false;
+
+        const auto bytes = hexToBytes(payload);
+        char tmp[3] = {'\0'};
+
+        for (size_t i = 0; i < bytes.size(); ++i) {
+            if (i + 2 < bytes.size() && bytes[i] == 0x49 && bytes[i + 1] == infoType && bytes[i + 2] > 0 &&
+                bytes[i + 2] < 0x20) {
+                seenHeader = true;
+                if (!current.empty()) {
+                    items.push_back("0x" + current);
+                    current.clear();
+                }
+                i += 2;
+                continue;
+            }
+
+            if (!seenHeader) {
+                continue;
+            }
+
+            snprintf(tmp, sizeof(tmp), "%02x", bytes[i]);
+            current += tmp;
+        }
+
+        if (!current.empty()) {
+            items.push_back("0x" + current);
+        }
+
+        return items;
+    }
+
+    char *formatMode09VinPayload(const char *payload) {
+        const auto items = parseMode09AsciiItems(payload, 0x02);
+        if (items.empty()) {
+            return strdup("");
+        }
+
+        std::string vin = items[0];
+        if (vin.length() > 17) {
+            vin = vin.substr(0, 17);
+        }
+
+        return strdup(vin.c_str());
+    }
+
+    char *formatMode09AsciiItemsPayload(const char *payload, const uint8_t infoType) {
+        return strdup(joinStrings(parseMode09AsciiItems(payload, infoType), " | ").c_str());
+    }
+
+    char *formatMode09HexItemsPayload(const char *payload, const uint8_t infoType) {
+        return strdup(joinStrings(parseMode09HexItems(payload, infoType), " | ").c_str());
+    }
+}
 
 OBDClass::OBDClass() : OBDStates(&elm327), elm327() {
     protocol = AUTOMATIC;
@@ -314,6 +452,34 @@ T *OBDClass::setReadFuncByName(const char *funcName, T *state) {
                 ->withReadFunc([&]() {
                     return elm327.batteryVoltage();
                 });
+    } else if (strcmp(funcName, "mode09Vin") == 0 && strcmp(state->valueType(), OBD_STATE_TYPE_INT) == 0) {
+        state
+                ->withReadFuncName("mode09Vin")
+                ->withReadFunc([&]() {
+                    elm327.sendCommand_Blocking("0902");
+                    return 0;
+                });
+    } else if (strcmp(funcName, "mode09CalibrationId") == 0 && strcmp(state->valueType(), OBD_STATE_TYPE_INT) == 0) {
+        state
+                ->withReadFuncName("mode09CalibrationId")
+                ->withReadFunc([&]() {
+                    elm327.sendCommand_Blocking("0904");
+                    return 0;
+                });
+    } else if (strcmp(funcName, "mode09Cvn") == 0 && strcmp(state->valueType(), OBD_STATE_TYPE_INT) == 0) {
+        state
+                ->withReadFuncName("mode09Cvn")
+                ->withReadFunc([&]() {
+                    elm327.sendCommand_Blocking("0906");
+                    return 0;
+                });
+    } else if (strcmp(funcName, "mode09EcuName") == 0 && strcmp(state->valueType(), OBD_STATE_TYPE_INT) == 0) {
+        state
+                ->withReadFuncName("mode09EcuName")
+                ->withReadFunc([&]() {
+                    elm327.sendCommand_Blocking("090A");
+                    return 0;
+                });
     }
 
     return state;
@@ -344,6 +510,36 @@ T *OBDClass::setFormatFuncByName(const char *funcName, T *state) {
                     ->withValueFormatFuncName("payload")
                     ->withValueFormatFunc([is](const int value) {
                         return strdup(is->getPayload());
+                    });
+        } else if (strcmp(funcName, "mode09Vin") == 0) {
+            is
+                    ->withValueFormatFuncName("mode09Vin")
+                    ->withValueFormatFunc([is](const int value) {
+                        return formatMode09VinPayload(is->getPayload());
+                    });
+        } else if (strcmp(funcName, "mode09AsciiItems") == 0) {
+            is
+                    ->withValueFormatFuncName("mode09AsciiItems")
+                    ->withValueFormatFunc([is](const int value) {
+                        const char *payload = is->getPayload();
+                        if (payload == nullptr || strlen(payload) < 4) {
+                            return strdup("");
+                        }
+
+                        char tmp[3] = {payload[2], payload[3], '\0'};
+                        return formatMode09AsciiItemsPayload(payload, static_cast<uint8_t>(strtol(tmp, nullptr, 16)));
+                    });
+        } else if (strcmp(funcName, "mode09HexItems") == 0) {
+            is
+                    ->withValueFormatFuncName("mode09HexItems")
+                    ->withValueFormatFunc([is](const int value) {
+                        const char *payload = is->getPayload();
+                        if (payload == nullptr || strlen(payload) < 4) {
+                            return strdup("");
+                        }
+
+                        char tmp[3] = {payload[2], payload[3], '\0'};
+                        return formatMode09HexItemsPayload(payload, static_cast<uint8_t>(strtol(tmp, nullptr, 16)));
                     });
         }
     } else if (strcmp(state->valueType(), OBD_STATE_TYPE_FLOAT) == 0) {
