@@ -241,7 +241,7 @@
   {
     "type": 0,
     "valueType": "int",
-    "enabled": false,
+    "enabled": true,
     "visible": true,
     "interval": 100,
     "name": "oilTemp",
@@ -315,7 +315,7 @@
   {
     "type": 0,
     "valueType": "int",
-    "enabled": false,
+    "enabled": true,
     "visible": true,
     "interval": 30000,
     "name": "fuelLevel",
@@ -339,7 +339,7 @@
   {
     "type": 0,
     "valueType": "float",
-    "enabled": false,
+    "enabled": true,
     "visible": true,
     "interval": 100,
     "name": "fuelRate",
@@ -363,7 +363,7 @@
   {
     "type": 0,
     "valueType": "int",
-    "enabled": false,
+    "enabled": true,
     "visible": true,
     "interval": 30000,
     "name": "fuelType",
@@ -479,7 +479,7 @@
   {
     "type": 0,
     "valueType": "int",
-    "enabled": false,
+    "enabled": true,
     "visible": true,
     "interval": 100,
     "name": "relativePedalPos",
@@ -528,7 +528,7 @@
   {
     "type": 0,
     "valueType": "int",
-    "enabled": false,
+    "enabled": true,
     "visible": true,
     "interval": 100,
     "name": "odometer",
@@ -1107,7 +1107,7 @@
   {
     "type": 0,
     "valueType": "int",
-    "enabled": false,
+    "enabled": true,
     "visible": true,
     "interval": 1000,
     "name": "barometricPressure",
@@ -1131,7 +1131,7 @@
   {
     "type": 0,
     "valueType": "float",
-    "enabled": false,
+    "enabled": true,
     "visible": true,
     "interval": 1000,
     "name": "fuelAirEquivRatio",
@@ -1155,7 +1155,7 @@
   {
     "type": 0,
     "valueType": "int",
-    "enabled": false,
+    "enabled": true,
     "visible": true,
     "interval": 1000,
     "name": "absoluteLoadValue",
@@ -1179,7 +1179,7 @@
   {
     "type": 0,
     "valueType": "int",
-    "enabled": false,
+    "enabled": true,
     "visible": true,
     "interval": 1000,
     "name": "actualEngineTorque",
@@ -1261,7 +1261,7 @@
   {
     "type": 0,
     "valueType": "int",
-    "enabled": false,
+    "enabled": true,
     "visible": true,
     "interval": -1,
     "name": "ecuNames",
