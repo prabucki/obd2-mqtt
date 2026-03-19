@@ -32,6 +32,7 @@
 #define LWT_TOPIC           "connection"
 #define LWT_CONNECTED       "connected"
 #define LWT_DISCONNECTED    "connection lost"
+#define OBD_LWT_TOPIC       "obd_connection"
 
 #define TT_BUTTON           "button"
 #define TT_B_SENSOR         "binary_sensor"
@@ -228,7 +229,8 @@ public:
                          const std::string &icon, const std::string &unit, const std::string &deviceClass,
                          const std::string &stateClass, const std::string &entityCategory,
                          const std::string &topicType = TT_SENSOR, const std::string &sourceType = "",
-                         bool allowOffline = false, const std::string &valueTemplate = "");
+                         bool allowOffline = false, const std::string &valueTemplate = "",
+                         const std::string &availabilityTopic = "");
 
     /**
      * Send topic update payload.

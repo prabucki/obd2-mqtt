@@ -216,7 +216,7 @@ bool MQTT::sendTopicConfig(const std::string &field,
                            const std::string &icon, const std::string &unit, const std::string &deviceClass,
                            const std::string &stateClass, const std::string &entityCategory,
                            const std::string &topicType, const std::string &sourceType, bool allowOffline,
-                           const std::string &valueTemplate) {
+                           const std::string &valueTemplate, const std::string &availabilityTopic) {
     // Abbreviations - https://github.com/home-assistant/core/blob/dev/homeassistant/components/mqtt/abbreviations.py
     std::string payload;
 
@@ -270,7 +270,9 @@ bool MQTT::sendTopicConfig(const std::string &field,
     }
 
     if (!allowOffline) {
-        config["avty_t"] = "~/" + createFieldTopic(LWT_TOPIC);
+        config["avty_t"] = availabilityTopic.empty()
+                               ? "~/" + createFieldTopic(LWT_TOPIC)
+                               : "~/" + createFieldTopic(availabilityTopic);
         config["pl_avail"] = LWT_CONNECTED;
         config["pl_not_avail"] = LWT_DISCONNECTED;
     }

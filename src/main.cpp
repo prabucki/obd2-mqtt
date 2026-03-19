@@ -86,6 +86,7 @@ std::atomic<unsigned int> wifiAPStaConnected{0};
 
 std::atomic_bool obdConnected{false};
 std::atomic<int> obdConnectErrors{0};
+std::atomic_bool obdAbandoned{false};
 
 std::atomic<unsigned long> startTime{0};
 
@@ -380,6 +381,7 @@ void startHttpServer() {
 void onOBDConnected() {
     obdConnected = true;
     obdConnectErrors = 0;
+    obdAbandoned = false;
     logTransition("obd", "connecting", "connected", "elm327_connected");
 }
 
@@ -387,6 +389,15 @@ void onOBDConnectError() {
     obdConnected = false;
     ++obdConnectErrors;
     logEvent("warn", "obd", "connect_error", "elm327_connect_failed", obdConnectErrors);
+    if (!obdAbandoned && obdConnectErrors > 5) {
+        obdAbandoned = true;
+        logEvent("warn", "obd", "connect_abandoned", "too_many_connect_errors", obdConnectErrors);
+        OBD.end();
+        if (stateTaskHdl != nullptr) {
+            vTaskDelete(stateTaskHdl);
+            stateTaskHdl = nullptr;
+        }
+    }
 }
 
 #ifdef USE_BLE
@@ -459,7 +470,7 @@ bool sendDiscoveryData() {
                                                       state->valueType() == OBD_STATE_TYPE_BOOL
                                                           ? TT_B_SENSOR
                                                           : TT_SENSOR,
-                                                      "", allowOffline);
+                                                      "", allowOffline, "", OBD_LWT_TOPIC);
             delay(1); // yield to prevent watchdog timeout
         }
     } else {
@@ -540,7 +551,8 @@ bool sendStaticDiagnosticDiscoveryData() {
                                                       state->isDiagnostic() ? EC_DIAGNOSTIC : "",
                                                       state->valueType() == OBD_STATE_TYPE_BOOL
                                                           ? TT_B_SENSOR
-                                                          : TT_SENSOR);
+                                                          : TT_SENSOR,
+                                                      "", false, "", OBD_LWT_TOPIC);
             delay(1); // yield to prevent watchdog timeout
         }
     } else {
@@ -595,6 +607,7 @@ bool sendOBDData() {
     consoleSendHeader("OBD");
 
     allSendsSuccessed |= mqtt.sendTopicUpdate(LWT_TOPIC, LWT_CONNECTED);
+    allSendsSuccessed |= mqtt.sendTopicUpdate(OBD_LWT_TOPIC, LWT_CONNECTED);
 
     std::vector<OBDState *> states{};
     OBD.getStates([](const OBDState *state) {
@@ -680,10 +693,11 @@ bool sendDTCDiagnosticData() {
     if (dtcs != nullptr) {
         allSendsSuccessed |= mqtt.sendTopicConfig(HAT_T_DTC, "DTC", "engine",
                                                   "", "", "", EC_DIAGNOSTIC, TT_SENSOR, "", false,
-                                                  "{{ value_json.dtc | join(\",\") }}");
+                                                  "{{ value_json.dtc | join(\",\") }}", OBD_LWT_TOPIC);
         if (dtcs->getCount() != 0) {
             allSendsSuccessed |= mqtt.sendTopicConfig(HAT_T_CLEAR_DTC, "Clear DTC", "",
-                                                      "", "", "", EC_DIAGNOSTIC, TT_BUTTON, "", false);
+                                                      "", "", "", EC_DIAGNOSTIC, TT_BUTTON, "", false,
+                                                      "", OBD_LWT_TOPIC);
 
             mqtt.subscribe(HAT_T_CLEAR_DTC, [](const char *) {
                 clearDTC = true;
@@ -822,6 +836,7 @@ void mqttSendData() {
                 lastMQTTOutput = calcTimestamp(Settings.MQTT.getDataInterval());
             }
         } else if (mqtt.sendTopicUpdate(LWT_TOPIC, LWT_CONNECTED)) {
+            mqtt.sendTopicUpdate(OBD_LWT_TOPIC, LWT_DISCONNECTED);
             const uint iv = Settings.MQTT.getDataInterval() * 5;
             lastMQTTOutput = calcTimestamp(iv < MQTT_KEEPALIVE ? iv : MQTT_KEEPALIVE - 1);
         }
@@ -984,7 +999,7 @@ void startOutputTask(const char *id) {
         mqtt.setClient(gsm.getClient(Settings.MQTT.getSecure()));
         mqtt.setIdentifier(id);
 
-        xTaskCreatePinnedToCore(outputTask, "OutputTask", 9216, nullptr, 10, &outputTaskHdl, 0);
+        xTaskCreatePinnedToCore(outputTask, "OutputTask", 9216, nullptr, 10, &outputTaskHdl, 1);
     }
 }
 
