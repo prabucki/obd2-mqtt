@@ -387,12 +387,6 @@ void onOBDConnectError() {
     obdConnected = false;
     ++obdConnectErrors;
     logEvent("warn", "obd", "connect_error", "elm327_connect_failed", obdConnectErrors);
-#if DEVICE_CAN_DEEP_SLEEP && DEVICE_HAS_BATTERY
-    if (GSM::isBatteryUsed() && obdConnectErrors > 5) {
-        logEvent("warn", "power", "deep_sleep_prepare", "too_many_obd_connect_errors");
-        deepSleep(Settings.General.getSleepDuration());
-    }
-#endif
 }
 
 #ifdef USE_BLE
