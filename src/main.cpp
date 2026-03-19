@@ -33,9 +33,11 @@
 #define BUILD_GIT_COMMIT_HASH ""
 #endif
 
-#define MIN_VOLTAGE_LEVEL       3300
-#define LOW_VOLTAGE_LEVEL       3600            // Sleep shutdown voltage
-#define BATTERY_HISTORY_CAP     10
+#define MIN_VOLTAGE_LEVEL           3300
+#define LOW_VOLTAGE_LEVEL           3600        // Sleep shutdown voltage
+#define BATTERY_HISTORY_CAP         10
+#define BATTERY_SAMPLE_INTERVAL     60000       // ms between battery history samples
+#define BATTERY_DRAIN_THRESHOLD     100         // mV drop across history window = on battery
 
 #include <LittleFS.h>
 
@@ -872,34 +874,30 @@ void mqttSendData() {
             if (GSM::isBatteryUsed()) {
                 const unsigned int batVoltage = GSM::getBatteryVoltage();
                 if (batVoltage > MIN_VOLTAGE_LEVEL) {
-                    if (millis() > batteryTime + 5000) {
-                        if (batteryVoltages.size() >= BATTERY_HISTORY_CAP) {
+                    if (batVoltage < LOW_VOLTAGE_LEVEL) {
+                        log_d("Battery has low voltage.");
+                        logEvent("warn", "power", "deep_sleep_prepare", "low_battery_voltage", batVoltage);
+                        deepSleep(Settings.General.getSleepDuration());
+                    }
+
+                    // Drain detection: sample periodically and check for consistent voltage drop.
+                    // USB charging keeps voltage flat; battery-only shows a net decline.
+                    // A threshold of BATTERY_DRAIN_THRESHOLD mV filters out ADC noise (~50mV).
+                    if (millis() - batteryTime >= BATTERY_SAMPLE_INTERVAL) {
+                        batteryTime = millis();
+                        batteryVoltages.push_back(batVoltage);
+                        if (batteryVoltages.size() > BATTERY_HISTORY_CAP) {
                             batteryVoltages.erase(batteryVoltages.begin());
                         }
-                        batteryVoltages.push_back(batVoltage);
-                        batteryTime = millis();
-                    }
-                    const int sum = std::accumulate(batteryVoltages.begin(), batteryVoltages.end(), 0);
-                    const double avgBat = batteryVoltages.empty()
-                                              ? batVoltage
-                                              : static_cast<double>(sum) / batteryVoltages.size();
-                    const bool drain = batteryVoltages.size() >= BATTERY_HISTORY_CAP && batVoltage < (avgBat - 10);
-
-                    const double avgLU = OBD.avgLastUpdate([](const OBDState *state) {
-                        return state->isEnabled() &&
-                               state->getType() == obd::READ && state->getUpdateInterval() > 0 &&
-                               state->getUpdateInterval() <= 5 * 60 * 1000;
-                    });
-
-                    if (batVoltage < LOW_VOLTAGE_LEVEL || (
-                            drain && avgLU > Settings.General.getSleepTimeout() * 1000)) {
-                        if (batVoltage < LOW_VOLTAGE_LEVEL) {
-                            log_d("Battery has low voltage.");
-                            logEvent("warn", "power", "deep_sleep_prepare", "low_battery_voltage", batVoltage);
-                        } else {
-                            logEvent("warn", "power", "deep_sleep_prepare", "battery_drain_detected", batVoltage);
+                        if (batteryVoltages.size() == BATTERY_HISTORY_CAP) {
+                            const unsigned int oldest = batteryVoltages.front();
+                            const unsigned int newest = batteryVoltages.back();
+                            if (oldest > newest + BATTERY_DRAIN_THRESHOLD) {
+                                logEvent("warn", "power", "deep_sleep_prepare", "battery_drain_detected",
+                                         oldest - newest);
+                                deepSleep(Settings.General.getSleepDuration());
+                            }
                         }
-                        deepSleep(Settings.General.getSleepDuration());
                     }
                 }
             }
