@@ -568,6 +568,7 @@ bool sendStaticDiagnosticDiscoveryData() {
 
 bool sendStates(std::vector<OBDState *> &states, bool allSendsSuccessed) {
     if (!states.empty()) {
+        bool anySent = false;
         for (auto &state: states) {
             const size_t len = OBD.getPayloadLength() < 64 ? 64 : OBD.getPayloadLength() + 1;
             char tmp_char[len];
@@ -592,8 +593,13 @@ bool sendStates(std::vector<OBDState *> &states, bool allSendsSuccessed) {
                 free(str);
             }
 
+            anySent = true;
             allSendsSuccessed |= mqtt.sendTopicUpdate(state->getName(), std::string(tmp_char));
             delay(1); // yield to prevent watchdog timeout
+        }
+        // Nothing due to send yet is not a failure
+        if (!anySent) {
+            allSendsSuccessed = true;
         }
     } else {
         allSendsSuccessed = true;
