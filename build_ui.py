@@ -66,7 +66,7 @@ def buildUI():
 
 
 def removeUIFiles(public_path):
-    pattern = ".*(\\.js$|\\.txt(\\.gz)?$)"
+    pattern = ".*(\\.js$|\\.css$|\\.txt(\\.gz)?$)"
 
     print("Remove not gzip files...")
 

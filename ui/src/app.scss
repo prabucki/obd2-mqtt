@@ -1,0 +1,61 @@
+/*!
+ * This program is free software; you can use it, redistribute it
+ * and / or modify it under the terms of the GNU General Public License
+ * (GPL) as published by the Free Software Foundation; either version 3
+ * of the License or (at your option) any later version.
+ */
+
+// Import order matters: functions and variables must come first
+// so downstream files can access toRGB(), str-replace(), $primary, etc.
+@import "functions";
+@import "variables";
+@import "color";
+@import "display";
+@import "elements";
+@import "flex";
+@import "grid";
+@import "navigation";
+@import "form";
+@import "spacing";
+@import "toast";
+@import "dropdown";
+@import "list-group";
+@import "progress";
+
+// OTA-specific styles
+#ota {
+    .file-drop-zone {
+        width: 100%;
+        height: 100px;
+        border: var(--ui-border-width) solid var(--ui-border-color);
+        border-radius: var(--ui-border-radius);
+        cursor: pointer;
+
+        > div {
+            width: 100%;
+            height: 100%;
+
+            > label {
+                display: inline-block;
+                width: 100%;
+                height: 100%;
+                line-height: 100px;
+                vertical-align: middle;
+                text-align: center;
+                cursor: pointer;
+            }
+        }
+    }
+}
+
+// Settings-specific dropdown positioning
+.typeahead-dropdown {
+    position: absolute;
+    width: 100%;
+    z-index: 1000;
+    background-color: var(--ui-body-bg);
+    border: var(--ui-border-width) solid var(--ui-border-color);
+    border-radius: var(--ui-border-radius);
+    max-height: 200px;
+    overflow-y: auto;
+}
