@@ -453,7 +453,7 @@ void onBTDevicesDiscovered(BTScanResults *btDeviceList) {
 
 bool sendDiscoveryData() {
     const unsigned long start = millis();
-    bool allSendsSuccessed = false;
+    bool allSendsSuccessed = true;
     bool allowOffline = Settings.MQTT.getAllowOffline();
 
     consoleSendHeader("discovery");
@@ -465,7 +465,7 @@ bool sendDiscoveryData() {
     }, states);
     if (!states.empty()) {
         for (auto &state: states) {
-            allSendsSuccessed |= mqtt.sendTopicConfig(state->getName(), state->getDescription(), state->getIcon(),
+            allSendsSuccessed &= mqtt.sendTopicConfig(state->getName(), state->getDescription(), state->getIcon(),
                                                       state->getUnit(), state->getDeviceClass(),
                                                       state->isMeasurement() ? SC_MEASUREMENT : "",
                                                       state->isDiagnostic() ? EC_DIAGNOSTIC : "",
@@ -486,45 +486,45 @@ bool sendDiscoveryData() {
 
 bool sendDiagnosticDiscoveryData() {
     const unsigned long start = millis();
-    bool allSendsSuccessed = false;
+    bool allSendsSuccessed = true;
 
     consoleSendHeader("diagnostic discovery");
 
-    allSendsSuccessed |= mqtt.sendTopicConfig(HA_T_CPUTEMP, "CPU Temperature", "thermometer", "°C", "temperature",
+    allSendsSuccessed &= mqtt.sendTopicConfig(HA_T_CPUTEMP, "CPU Temperature", "thermometer", "°C", "temperature",
                                               SC_MEASUREMENT, EC_DIAGNOSTIC);
-    allSendsSuccessed |= mqtt.sendTopicConfig(HA_T_FREEMEM, "Free Memory", "memory", "B", "", SC_MEASUREMENT,
+    allSendsSuccessed &= mqtt.sendTopicConfig(HA_T_FREEMEM, "Free Memory", "memory", "B", "", SC_MEASUREMENT,
                                               EC_DIAGNOSTIC);
-    allSendsSuccessed |= mqtt.sendTopicConfig(HA_T_UPTIME, "Uptime", "timer-play", "sec", "", SC_MEASUREMENT,
+    allSendsSuccessed &= mqtt.sendTopicConfig(HA_T_UPTIME, "Uptime", "timer-play", "sec", "", SC_MEASUREMENT,
                                               EC_DIAGNOSTIC);
-    allSendsSuccessed |= mqtt.sendTopicConfig(HA_T_RECONNECTS, "Number of reconnects", "connection", "", "",
+    allSendsSuccessed &= mqtt.sendTopicConfig(HA_T_RECONNECTS, "Number of reconnects", "connection", "", "",
                                               SC_MEASUREMENT, EC_DIAGNOSTIC);
 
     if (!gsm.getIpAddress().empty()) {
-        allSendsSuccessed |= mqtt.sendTopicConfig(HA_T_IP_ADDR, "IP Address", "network-outline", "", "", "",
+        allSendsSuccessed &= mqtt.sendTopicConfig(HA_T_IP_ADDR, "IP Address", "network-outline", "", "", "",
                                                   EC_DIAGNOSTIC);
     }
 
     if (GSM::isUseGPRS()) {
-        allSendsSuccessed |= mqtt.sendTopicConfig(HA_T_SQ, "Signal Quality", "signal", "dBm",
+        allSendsSuccessed &= mqtt.sendTopicConfig(HA_T_SQ, "Signal Quality", "signal", "dBm",
                                                   "signal_strength", "", EC_DIAGNOSTIC);
     }
 
     if (GSM::hasGSMLocation()) {
-        allSendsSuccessed |= mqtt.sendTopicConfig(HA_T_GSM_LOC, "GSM Location", "crosshairs-gps", "", "", "",
+        allSendsSuccessed &= mqtt.sendTopicConfig(HA_T_GSM_LOC, "GSM Location", "crosshairs-gps", "", "", "",
                                                   EC_DIAGNOSTIC, TT_D_TRACKER, "gps", true);
     }
 
     if (GSM::hasGPSLocation()) {
-        allSendsSuccessed |= mqtt.sendTopicConfig(HA_T_GPS_LOC, "GPS Location", "crosshairs-gps", "", "", "",
+        allSendsSuccessed &= mqtt.sendTopicConfig(HA_T_GPS_LOC, "GPS Location", "crosshairs-gps", "", "", "",
                                                   EC_DIAGNOSTIC, TT_D_TRACKER, "gps", true);
     }
 
 #if DEVICE_HAS_BATTERY
 #if DEVICE_BATTERY_VOLTAGE
-    allSendsSuccessed |= mqtt.sendTopicConfig(HA_T_BAT_VOL, "Internal Battery Voltage", "battery",
+    allSendsSuccessed &= mqtt.sendTopicConfig(HA_T_BAT_VOL, "Internal Battery Voltage", "battery",
                                               "mV", "voltage", "", EC_DIAGNOSTIC);
 #elif DEVICE_BATTERY_LEVEL
-    allSendsSuccessed |= mqtt.sendTopicConfig(HA_T_BAT_LVL, "Internal Battery Level", "battery",
+    allSendsSuccessed &= mqtt.sendTopicConfig(HA_T_BAT_LVL, "Internal Battery Level", "battery",
                                               "%", "battery", "", EC_DIAGNOSTIC);
 #endif
 #endif
@@ -536,7 +536,7 @@ bool sendDiagnosticDiscoveryData() {
 
 bool sendStaticDiagnosticDiscoveryData() {
     const unsigned long start = millis();
-    bool allSendsSuccessed = false;
+    bool allSendsSuccessed = true;
 
     consoleSendHeader("static diagnostic discovery");
 
@@ -547,7 +547,7 @@ bool sendStaticDiagnosticDiscoveryData() {
     }, states);
     if (!states.empty()) {
         for (auto &state: states) {
-            allSendsSuccessed |= mqtt.sendTopicConfig(state->getName(), state->getDescription(), state->getIcon(),
+            allSendsSuccessed &= mqtt.sendTopicConfig(state->getName(), state->getDescription(), state->getIcon(),
                                                       state->getUnit(), state->getDeviceClass(),
                                                       state->isMeasurement() ? SC_MEASUREMENT : "",
                                                       state->isDiagnostic() ? EC_DIAGNOSTIC : "",
@@ -568,7 +568,6 @@ bool sendStaticDiagnosticDiscoveryData() {
 
 bool sendStates(std::vector<OBDState *> &states, bool allSendsSuccessed) {
     if (!states.empty()) {
-        bool anySent = false;
         for (auto &state: states) {
             const size_t len = OBD.getPayloadLength() < 64 ? 64 : OBD.getPayloadLength() + 1;
             char tmp_char[len];
@@ -593,16 +592,9 @@ bool sendStates(std::vector<OBDState *> &states, bool allSendsSuccessed) {
                 free(str);
             }
 
-            anySent = true;
-            allSendsSuccessed |= mqtt.sendTopicUpdate(state->getName(), std::string(tmp_char));
+            allSendsSuccessed &= mqtt.sendTopicUpdate(state->getName(), std::string(tmp_char));
             delay(1); // yield to prevent watchdog timeout
         }
-        // Nothing due to send yet is not a failure
-        if (!anySent) {
-            allSendsSuccessed = true;
-        }
-    } else {
-        allSendsSuccessed = true;
     }
 
     return allSendsSuccessed;
@@ -610,12 +602,12 @@ bool sendStates(std::vector<OBDState *> &states, bool allSendsSuccessed) {
 
 bool sendOBDData() {
     const unsigned long start = millis();
-    bool allSendsSuccessed = false;
+    bool allSendsSuccessed = true;
 
     consoleSendHeader("OBD");
 
-    allSendsSuccessed |= mqtt.sendTopicUpdate(LWT_TOPIC, LWT_CONNECTED);
-    allSendsSuccessed |= mqtt.sendTopicUpdate(OBD_LWT_TOPIC, LWT_CONNECTED);
+    allSendsSuccessed &= mqtt.sendTopicUpdate(LWT_TOPIC, LWT_CONNECTED);
+    allSendsSuccessed &= mqtt.sendTopicUpdate(OBD_LWT_TOPIC, LWT_CONNECTED);
 
     std::vector<OBDState *> states{};
     OBD.getStates([](const OBDState *state) {
@@ -631,40 +623,40 @@ bool sendOBDData() {
 
 bool sendDiagnosticData() {
     const unsigned long start = millis();
-    bool allSendsSuccessed = false;
+    bool allSendsSuccessed = true;
     char tmp_char[50];
 
     consoleSendHeader("diagnostic");
 
     snprintf(tmp_char, sizeof(tmp_char), "%d", static_cast<int>(temperatureRead()));
-    allSendsSuccessed |= mqtt.sendTopicUpdate(HA_T_CPUTEMP, std::string(tmp_char));
+    allSendsSuccessed &= mqtt.sendTopicUpdate(HA_T_CPUTEMP, std::string(tmp_char));
 
     snprintf(tmp_char, sizeof(tmp_char), "%lu", static_cast<long>(getESPHeapSize()));
-    allSendsSuccessed |= mqtt.sendTopicUpdate(HA_T_FREEMEM, std::string(tmp_char));
+    allSendsSuccessed &= mqtt.sendTopicUpdate(HA_T_FREEMEM, std::string(tmp_char));
 
     snprintf(tmp_char, sizeof(tmp_char), "%lu", (millis() - startTime) / 1000);
-    allSendsSuccessed |= mqtt.sendTopicUpdate(HA_T_UPTIME, std::string(tmp_char));
+    allSendsSuccessed &= mqtt.sendTopicUpdate(HA_T_UPTIME, std::string(tmp_char));
 
     snprintf(tmp_char, sizeof(tmp_char), "%d", mqtt.reconnectAttemps());
-    allSendsSuccessed |= mqtt.sendTopicUpdate(HA_T_RECONNECTS, std::string(tmp_char));
+    allSendsSuccessed &= mqtt.sendTopicUpdate(HA_T_RECONNECTS, std::string(tmp_char));
 
     if (!gsm.getIpAddress().empty()) {
         snprintf(tmp_char, sizeof(tmp_char), "%s", gsm.getIpAddress().c_str());
-        allSendsSuccessed |= mqtt.sendTopicUpdate(HA_T_IP_ADDR, std::string(tmp_char));
+        allSendsSuccessed &= mqtt.sendTopicUpdate(HA_T_IP_ADDR, std::string(tmp_char));
     }
 
     if (GSM::isUseGPRS() && signalQuality != SQ_NOT_KNOWN) {
         snprintf(tmp_char, sizeof(tmp_char), "%d", GSM::convertSQToRSSI(signalQuality));
-        allSendsSuccessed |= mqtt.sendTopicUpdate(HA_T_SQ, std::string(tmp_char));
+        allSendsSuccessed &= mqtt.sendTopicUpdate(HA_T_SQ, std::string(tmp_char));
     }
 
 #if DEVICE_HAS_BATTERY
 #if DEVICE_BATTERY_VOLTAGE
     snprintf(tmp_char, sizeof(tmp_char), "%d", GSM::getBatteryVoltage());
-    allSendsSuccessed |= mqtt.sendTopicUpdate(HA_T_BAT_VOL, std::string(tmp_char));
+    allSendsSuccessed &= mqtt.sendTopicUpdate(HA_T_BAT_VOL, std::string(tmp_char));
 #elif DEVICE_BATTERY_LEVEL
     snprintf(tmp_char, sizeof(tmp_char), "%d", static_cast<int>(GSM::getBatteryLevel()));
-    allSendsSuccessed |= mqtt.sendTopicUpdate(HA_T_BAT_LVL, std::string(tmp_char));
+    allSendsSuccessed &= mqtt.sendTopicUpdate(HA_T_BAT_LVL, std::string(tmp_char));
 #endif
 #endif
 
@@ -675,7 +667,7 @@ bool sendDiagnosticData() {
 
 bool sendStaticDiagnosticData() {
     const unsigned long start = millis();
-    bool allSendsSuccessed = false;
+    bool allSendsSuccessed = true;
 
     consoleSendHeader("static diagnostic");
 
@@ -693,17 +685,17 @@ bool sendStaticDiagnosticData() {
 
 bool sendDTCDiagnosticData() {
     const unsigned long start = millis();
-    bool allSendsSuccessed = false;
+    bool allSendsSuccessed = true;
 
     consoleSendHeader("DTC diagnostic");
 
     DTCs *dtcs = OBD.getDTCs();
     if (dtcs != nullptr) {
-        allSendsSuccessed |= mqtt.sendTopicConfig(HAT_T_DTC, "DTC", "engine",
+        allSendsSuccessed &= mqtt.sendTopicConfig(HAT_T_DTC, "DTC", "engine",
                                                   "", "", "", EC_DIAGNOSTIC, TT_SENSOR, "", false,
                                                   "{{ value_json.dtc | join(\",\") }}", OBD_LWT_TOPIC);
         if (dtcs->getCount() != 0) {
-            allSendsSuccessed |= mqtt.sendTopicConfig(HAT_T_CLEAR_DTC, "Clear DTC", "",
+            allSendsSuccessed &= mqtt.sendTopicConfig(HAT_T_CLEAR_DTC, "Clear DTC", "",
                                                       "", "", "", EC_DIAGNOSTIC, TT_BUTTON, "", false,
                                                       "", OBD_LWT_TOPIC);
 
@@ -712,9 +704,7 @@ bool sendDTCDiagnosticData() {
             });
         }
 
-        allSendsSuccessed |= mqtt.sendTopicUpdate(HAT_T_DTC, buildDTCPayload(dtcs));
-    } else {
-        allSendsSuccessed = true;
+        allSendsSuccessed &= mqtt.sendTopicUpdate(HAT_T_DTC, buildDTCPayload(dtcs));
     }
 
     consoleSendFooter(allSendsSuccessed, millis() - start);
@@ -737,19 +727,19 @@ std::string buildLocationAttrib(const float lat, const float lon, const float ac
 
 bool sendLocationData() {
     const unsigned long start = millis();
-    bool allSendsSuccessed = false;
+    bool allSendsSuccessed = true;
 
     consoleSendHeader("location");
 
     if (GSM::hasGSMLocation()) {
-        allSendsSuccessed |= mqtt.sendTopicUpdate(
+        allSendsSuccessed &= mqtt.sendTopicUpdate(
             HA_T_GSM_LOC,
             buildLocationAttrib(gsmLatitude, gsmLongitude, gsmAccuracy),
             true
         );
     }
     if (GSM::hasGPSLocation()) {
-        allSendsSuccessed |= mqtt.sendTopicUpdate(
+        allSendsSuccessed &= mqtt.sendTopicUpdate(
             HA_T_GPS_LOC,
             buildLocationAttrib(gpsLatitude, gpsLongitude, gpsAccuracy),
             true
