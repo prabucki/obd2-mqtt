@@ -472,7 +472,7 @@ bool sendDiscoveryData() {
                                                       state->valueType() == OBD_STATE_TYPE_BOOL
                                                           ? TT_B_SENSOR
                                                           : TT_SENSOR,
-                                                      "", allowOffline, "", OBD_LWT_TOPIC);
+                                                      "", allowOffline || state->isPersist(), "", OBD_LWT_TOPIC);
             delay(1); // yield to prevent watchdog timeout
         }
     } else {
@@ -554,7 +554,7 @@ bool sendStaticDiagnosticDiscoveryData() {
                                                       state->valueType() == OBD_STATE_TYPE_BOOL
                                                           ? TT_B_SENSOR
                                                           : TT_SENSOR,
-                                                      "", false, "", OBD_LWT_TOPIC);
+                                                      "", state->isPersist(), "", OBD_LWT_TOPIC);
             delay(1); // yield to prevent watchdog timeout
         }
     } else {

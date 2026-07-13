@@ -15,7 +15,8 @@
     "expr": "($millis)",
     "value": {
       "format": "%d"
-    }
+    },
+    "persist": false
   },
   {
     "type": 0,
@@ -40,7 +41,8 @@
     "value": {
       "format": "%d",
       "func": "toBitStr"
-    }
+    },
+    "persist": true
   },
   {
     "type": 0,
@@ -65,7 +67,8 @@
     "value": {
       "format": "%d",
       "func": "toBitStr"
-    }
+    },
+    "persist": true
   },
   {
     "type": 0,
@@ -90,7 +93,8 @@
     "value": {
       "format": "%d",
       "func": "toBitStr"
-    }
+    },
+    "persist": true
   },
   {
     "type": 0,
@@ -115,7 +119,8 @@
     "value": {
       "format": "%d",
       "func": "toBitStr"
-    }
+    },
+    "persist": true
   },
   {
     "type": 0,
@@ -139,7 +144,8 @@
     },
     "value": {
       "format": "%d"
-    }
+    },
+    "persist": false
   },
   {
     "type": 0,
@@ -163,7 +169,8 @@
     },
     "value": {
       "format": "%d"
-    }
+    },
+    "persist": false
   },
   {
     "type": 0,
@@ -187,7 +194,8 @@
     },
     "value": {
       "format": "%d"
-    }
+    },
+    "persist": false
   },
   {
     "type": 0,
@@ -211,7 +219,8 @@
     },
     "value": {
       "format": "%d"
-    }
+    },
+    "persist": false
   },
   {
     "type": 0,
@@ -222,7 +231,7 @@
     "name": "engineCoolantTemp",
     "description": "Engine Coolant Temperature",
     "icon": "thermometer",
-    "unit": "°C",
+    "unit": "\u00b0C",
     "deviceClass": "temperature",
     "measurement": true,
     "diagnostic": false,
@@ -236,7 +245,8 @@
     },
     "value": {
       "format": "%d"
-    }
+    },
+    "persist": false
   },
   {
     "type": 0,
@@ -247,7 +257,7 @@
     "name": "oilTemp",
     "description": "Oil Temperature",
     "icon": "thermometer",
-    "unit": "°C",
+    "unit": "\u00b0C",
     "deviceClass": "temperature",
     "measurement": true,
     "diagnostic": false,
@@ -261,7 +271,8 @@
     },
     "value": {
       "format": "%d"
-    }
+    },
+    "persist": false
   },
   {
     "type": 0,
@@ -272,7 +283,7 @@
     "name": "ambientAirTemp",
     "description": "Ambient Temperature",
     "icon": "thermometer",
-    "unit": "°C",
+    "unit": "\u00b0C",
     "deviceClass": "temperature",
     "measurement": true,
     "diagnostic": false,
@@ -286,7 +297,8 @@
     },
     "value": {
       "format": "%d"
-    }
+    },
+    "persist": false
   },
   {
     "type": 0,
@@ -310,7 +322,8 @@
     },
     "value": {
       "format": "%4.2f"
-    }
+    },
+    "persist": false
   },
   {
     "type": 0,
@@ -334,7 +347,8 @@
     },
     "value": {
       "format": "%d"
-    }
+    },
+    "persist": true
   },
   {
     "type": 0,
@@ -358,7 +372,8 @@
     },
     "value": {
       "format": "%4.2f"
-    }
+    },
+    "persist": false
   },
   {
     "type": 0,
@@ -382,7 +397,8 @@
     },
     "value": {
       "format": "%d"
-    }
+    },
+    "persist": true
   },
   {
     "type": 0,
@@ -400,7 +416,8 @@
     "readFunc": "batteryVoltage",
     "value": {
       "format": "%4.2f"
-    }
+    },
+    "persist": false
   },
   {
     "type": 0,
@@ -411,7 +428,7 @@
     "name": "intakeAirTemp",
     "description": "Intake Air Temperature",
     "icon": "thermometer",
-    "unit": "°C",
+    "unit": "\u00b0C",
     "deviceClass": "temperature",
     "measurement": true,
     "diagnostic": false,
@@ -425,7 +442,8 @@
     },
     "value": {
       "format": "%d"
-    }
+    },
+    "persist": false
   },
   {
     "type": 0,
@@ -449,7 +467,8 @@
     },
     "value": {
       "format": "%d"
-    }
+    },
+    "persist": false
   },
   {
     "type": 0,
@@ -460,7 +479,7 @@
     "name": "timingAdvance",
     "description": "Timing Advance",
     "icon": "axis-x-rotate-clockwise",
-    "unit": "°",
+    "unit": "\u00b0",
     "deviceClass": "",
     "measurement": true,
     "diagnostic": false,
@@ -474,7 +493,8 @@
     },
     "value": {
       "format": "%4.2f"
-    }
+    },
+    "persist": false
   },
   {
     "type": 0,
@@ -498,7 +518,8 @@
     },
     "value": {
       "format": "%d"
-    }
+    },
+    "persist": false
   },
   {
     "type": 0,
@@ -523,7 +544,8 @@
     "value": {
       "format": "%d",
       "func": "toBitStr"
-    }
+    },
+    "persist": false
   },
   {
     "type": 0,
@@ -547,7 +569,8 @@
     },
     "value": {
       "format": "%d"
-    }
+    },
+    "persist": true
   },
   {
     "type": 0,
@@ -571,7 +594,8 @@
     },
     "value": {
       "format": "%4.2f"
-    }
+    },
+    "persist": false
   },
   {
     "type": 0,
@@ -595,7 +619,8 @@
     },
     "value": {
       "format": "%d"
-    }
+    },
+    "persist": false
   },
   {
     "type": 0,
@@ -619,7 +644,8 @@
     },
     "value": {
       "format": "%d"
-    }
+    },
+    "persist": true
   },
   {
     "type": 0,
@@ -643,7 +669,8 @@
     },
     "value": {
       "format": "%d"
-    }
+    },
+    "persist": false
   },
   {
     "type": 0,
@@ -667,7 +694,8 @@
     },
     "value": {
       "format": "%4.3f"
-    }
+    },
+    "persist": false
   },
   {
     "type": 0,
@@ -691,7 +719,8 @@
     },
     "value": {
       "format": "%d"
-    }
+    },
+    "persist": false
   },
   {
     "type": 0,
@@ -716,7 +745,8 @@
     },
     "value": {
       "format": "%d"
-    }
+    },
+    "persist": false
   },
   {
     "type": 0,
@@ -735,7 +765,8 @@
     "value": {
       "format": "%d",
       "func": "mode09Vin"
-    }
+    },
+    "persist": true
   },
   {
     "type": 0,
@@ -754,7 +785,8 @@
     "value": {
       "format": "%d",
       "func": "mode09AsciiItems"
-    }
+    },
+    "persist": true
   },
   {
     "type": 0,
@@ -773,7 +805,8 @@
     "value": {
       "format": "%d",
       "func": "mode09HexItems"
-    }
+    },
+    "persist": true
   },
   {
     "type": 0,
@@ -792,7 +825,8 @@
     "value": {
       "format": "%d",
       "func": "mode09AsciiItems"
-    }
+    },
+    "persist": true
   },
   {
     "type": 1,
@@ -810,7 +844,8 @@
     "expr": "max($rpm, 300) - 300",
     "value": {
       "format": "%d"
-    }
+    },
+    "persist": false
   },
   {
     "type": 1,
@@ -828,7 +863,8 @@
     "expr": "$distanceDriven + ($speed.ov + $speed) / 2 / 3600 * ($millis - $distanceDriven.lu) / 1000",
     "value": {
       "format": "%4.2f"
-    }
+    },
+    "persist": true
   },
   {
     "type": 1,
@@ -846,7 +882,8 @@
     "expr": "$consumption + ($mafRate * 3600 / (afRatio($fuelType) * density($fuelType))) / 3600 * ($millis - $consumption.lu) / 1000",
     "value": {
       "format": "%4.2f"
-    }
+    },
+    "persist": true
   },
   {
     "type": 1,
@@ -864,7 +901,8 @@
     "expr": "($consumption / $distanceDriven) * 100",
     "value": {
       "format": "%4.2f"
-    }
+    },
+    "persist": true
   },
   {
     "type": 1,
@@ -882,7 +920,8 @@
     "expr": "max($topSpeed, $speed)",
     "value": {
       "format": "%d"
-    }
+    },
+    "persist": true
   },
   {
     "type": 1,
@@ -900,7 +939,8 @@
     "expr": "$distanceDriven / (($millis - $startTime) / 1000) * 3600",
     "value": {
       "format": "%4.2f"
-    }
+    },
+    "persist": true
   },
   {
     "type": 1,
@@ -918,7 +958,8 @@
     "expr": "$monitorStatus.b3 & 128",
     "value": {
       "format": "%d"
-    }
+    },
+    "persist": false
   },
   {
     "type": 1,
@@ -936,6 +977,7 @@
     "expr": "numDTCs($monitorStatus.b3 - 128)",
     "value": {
       "format": "%d"
-    }
+    },
+    "persist": true
   }
 ]

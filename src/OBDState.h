@@ -72,6 +72,7 @@ protected:
     bool supported = true;
     bool enabled = true;
     bool visible = true;
+    bool persist = false;
     bool processing = false;
 
     long updateInterval = 1000;
@@ -169,6 +170,12 @@ public:
     void setVisible(bool visible);
 
     virtual OBDState *withVisible(bool visible);
+
+    bool isPersist() const;
+
+    void setPersist(bool persist);
+
+    virtual OBDState *withPersist(bool persist);
 
     bool isProcessing() const;
 

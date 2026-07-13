@@ -306,6 +306,7 @@ template<typename T>
 void OBDClass::fromJSON(T *state, JsonDocument &doc) {
     state->setEnabled(doc["enabled"].as<bool>());
     state->setVisible(doc["visible"].as<bool>());
+    state->setPersist(!doc["persist"].isNull() && doc["persist"].as<bool>());
 
     if (state->getType() == obd::READ) {
         if (!doc["readFunc"].isNull()) {

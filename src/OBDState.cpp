@@ -231,6 +231,19 @@ OBDState *OBDState::withVisible(const bool visible) {
     return this;
 }
 
+bool OBDState::isPersist() const {
+    return this->persist;
+}
+
+void OBDState::setPersist(const bool persist) {
+    this->persist = persist;
+}
+
+OBDState *OBDState::withPersist(const bool persist) {
+    this->setPersist(persist);
+    return this;
+}
+
 bool OBDState::isProcessing() const {
     return this->processing;
 }
@@ -276,6 +289,7 @@ void OBDState::toJSON(JsonDocument &doc) {
     doc["valueType"] = this->valueType();
     doc["enabled"] = this->isEnabled();
     doc["visible"] = this->isVisible();
+    doc["persist"] = this->isPersist();
     doc["interval"] = this->getUpdateInterval();
 
     doc["name"] = this->getName();
